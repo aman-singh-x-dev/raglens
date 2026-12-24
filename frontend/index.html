@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RAG Eval Bench — Hybrid Retrieval & Attribution Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --alt: #f1f5f9;
+  --ink: #0f172a;
+  --soft: #334155;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --line-2: #cbd5e1;
+  --teal: #0f766e;
+  --teal-dark: #115e59;
+  --teal-soft: #f0fdfa;
+  --teal-bd: #99f6e4;
+  --amber: #b45309;
+  --amber-soft: #fffbeb;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+
+.topbar {
+  background: #0f172a; color: #f8fafc;
+  padding: 14px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  border-bottom: 1px solid #1e293b;
+}
+.brand { display: flex; align-items: center; gap: 11px; }
+.brand-icon {
+  width: 34px; height: 34px; border-radius: 8px; background: var(--teal); color: #fff;
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.brand p { margin: 0; font-size: 12px; color: #94a3b8; }
+
+.nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.nav-tab {
+  background: transparent; border: 1px solid #334155; color: #cbd5e1;
+  padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.nav-tab:hover { background: #1e293b; color: #fff; }
+.nav-tab.active { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
+
+.wrap { max-width: 1360px; margin: 0 auto; padding: 22px 24px 48px; }
+.kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.kpi { padding: 14px 16px; }
+.kpi-lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.kpi-val { font-size: 24px; font-weight: 700; margin-top: 5px; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(310px, 0.65fr); gap: 16px; }
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.section { margin-top: 16px; }
+
+.card-title { margin: 0; font-size: 15px; font-weight: 600; }
+.card-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 12px; }
+.small { font-size: 12px; color: var(--muted); }
+
+.pill {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+}
+.pill.teal { background: var(--teal-soft); color: var(--teal); border-color: var(--teal-bd); }
+.pill.amber { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
+.pill.gray { background: var(--alt); color: var(--soft); border-color: var(--line); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink);
+  border-radius: 8px; padding: 8px 13px; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: var(--alt); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--teal-dark); }
+.btn.sm { padding: 5px 10px; font-size: 12px; }
+
+.input, .select {
+  width: 100%; border: 1px solid var(--line-2); border-radius: 8px;
+  padding: 8px 11px; font-size: 13.5px; background: var(--surface);
+}
+.input:focus, .select:focus { outline: 2px solid #99f6e4; border-color: var(--teal); }
+
+.answer-box {
+  margin-top: 14px; background: #f8fafc; border: 1px solid var(--line);
+  border-left: 3px solid var(--teal); border-radius: 10px; padding: 14px 16px;
+}
+.answer-text { font-size: 14px; line-height: 1.6; color: var(--ink); white-space: pre-wrap; }
+
+.chunk-card {
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 10px; background: #fff;
+}
+.chunk-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chunk-scores { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 11.5px; font-family: var(--mono); color: var(--soft); }
+.chunk-body { margin-top: 8px; font-size: 13px; color: var(--soft); line-height: 1.5; }
+
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+.tbl th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: #f8fafc; }
+
+.bar-track { width: 110px; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.bar-fill { display: block; height: 100%; background: var(--teal); }
+
+.toast { position: fixed; right: 20px; bottom: 20px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 13px; z-index: 50; }
+.toast.err { background: #991b1b; }
+
+@media (max-width: 960px) {
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split, .two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .topbar { padding: 12px 16px; }
+  .wrap { padding: 14px 14px 40px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>
+      </svg>
+    </div>
+    <div>
+      <h1>RAG Eval Bench</h1>
+      <p>Okapi BM25 + Dense SVD Cosine + Reciprocal Rank Fusion</p>
+    </div>
+  </div>
+  <nav class="nav-tabs">
+    <button class="nav-tab active" id="tab-query" onclick="setTab('query')">Query &amp; Attribution</button>
+    <button class="nav-tab" id="tab-bench" onclick="setTab('bench')">Evaluation &amp; Ablation</button>
+    <button class="nav-tab" id="tab-corpus" onclick="setTab('corpus')">Corpus &amp; Chunk Inspector</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="kpi-row" id="kpis"></div>
+  <div id="view"></div>
+</main>
+<div id="toastSlot"></div>
+
+<script>
+const state = {
+  tab: 'query',
+  health: null,
+  corpus: null,
+  chunkStrategy: 'semantic',
+  retrievalMode: 'hybrid_rrf',
+  queryResult: null,
+  evalSuite: null,
+  evalHistory: [],
+};
+
+const SAMPLE_QUERIES = [
+  'How do you prevent duplicate payment orders when a client retries a checkout request?',
+  'Which PSI thresholds indicate stable features versus critical covariate drift?',
+  'What smoothing formula combines sparse BM25 and dense cosine rankings without calibration?',
+  'What happens when an offered equipment model P100X differs from the BIS licence model P100?',
+];
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+}
+
+function showToast(msg, isErr = false) {
+  const slot = document.getElementById('toastSlot');
+  const el = document.createElement('div');
+  el.className = 'toast' + (isErr ? ' err' : '');
+  el.textContent = msg;
+  slot.appendChild(el);
+  setTimeout(() => el.remove(), 3400);
+}
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    let detail = await r.text();
+    try { detail = JSON.parse(detail).detail || detail; } catch {}
+    throw new Error(detail || `HTTP ${r.status}`);
+  }
+  return r.json();
+}
+
+function setTab(t) {
+  state.tab = t;
+  ['query', 'bench', 'corpus'].forEach((id) => {
+    document.getElementById('tab-' + id).classList.toggle('active', id === t);
+  });
+  render();
+}
+
+async function bootstrap() {
+  try {
+    const [health, corpus, evals] = await Promise.all([
+      api('/health'),
+      api('/api/corpus?chunk_strategy=' + state.chunkStrategy),
+      api('/api/evaluations'),
+    ]);
+    state.health = health;
+    state.corpus = corpus;
+    state.evalHistory = evals.runs || [];
+    if (state.evalHistory.length && !state.evalSuite) {
+      state.evalSuite = state.evalHistory[0];
+    }
+    render();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderKpis() {
+  const stats = state.corpus?.stats || { document_count: 0, chunk_count: 0, benchmark_queries: 0 };
+  const winner = state.evalSuite?.winner;
+  const lastFaith = state.queryResult ? `${Math.round(state.queryResult.faithfulness.score * 100)}%` : '—';
+  document.getElementById('kpis').innerHTML = `
+    <div class="card kpi"><div class="kpi-lbl">Indexed Documents</div><div class="kpi-val">${stats.document_count}</div><div class="kpi-sub">${stats.chunk_count} active chunks (${esc(state.chunkStrategy)})</div></div>
+    <div class="card kpi"><div class="kpi-lbl">Synthesis Engine</div><div class="kpi-val" style="font-size:16px;margin-top:8px">${esc(state.health?.model || 'LOCAL')}</div><div class="kpi-sub">Citation-grounded mode</div></div>
+    <div class="card kpi"><div class="kpi-lbl">Latest Faithfulness</div><div class="kpi-val">${lastFaith}</div><div class="kpi-sub">${state.queryResult ? `${state.queryResult.latency_ms} ms retrieval` : 'Run a query below'}</div></div>
+    <div class="card kpi"><div class="kpi-lbl">Best Benchmark MRR@5</div><div class="kpi-val">${winner ? winner.mrr_at_5 : '—'}</div><div class="kpi-sub">${winner ? `${winner.chunk_strategy} / ${winner.retrieval_mode}` : 'Run ablation suite'}</div></div>
+  `;
+}
+
+function render() {
+  renderKpis();
+  if (state.tab === 'query') renderQueryTab();
+  else if (state.tab === 'bench') renderBenchTab();
+  else renderCorpusTab();
+}
+
+function renderQueryTab() {
+  const qr = state.queryResult;
+  document.getElementById('view').innerHTML = `
+    <div class="split">
+      <div class="card">
+        <h2 class="card-title">Hybrid Retrieval &amp; Grounded Synthesis</h2>
+        <p class="card-sub">Compare Okapi BM25, Dense SVD Cosine, and Reciprocal Rank Fusion (RRF k=60) with chunk-level score attribution.</p>
+        <form onsubmit="submitQuery(event)" style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="input" style="flex:1;min-width:240px" id="qInput" value="${esc(qr?.query || SAMPLE_QUERIES[0])}" placeholder="Ask a technical question over the indexed corpus..." />
+            <button class="btn primary" type="submit" id="qBtn">Search &amp; Synthesize</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select class="select" style="max-width:230px" id="qMode" onchange="state.retrievalMode=this.value">
+              <option value="hybrid_rrf" ${state.retrievalMode === 'hybrid_rrf' ? 'selected' : ''}>Hybrid RRF (BM25 + Dense)</option>
+              <option value="bm25" ${state.retrievalMode === 'bm25' ? 'selected' : ''}>Sparse Okapi BM25</option>
+              <option value="dense" ${state.retrievalMode === 'dense' ? 'selected' : ''}>Dense SVD Cosine</option>
+            </select>
+            <select class="select" style="max-width:205px" id="qChunk" onchange="state.chunkStrategy=this.value;bootstrap()">
+              <option value="semantic" ${state.chunkStrategy === 'semantic' ? 'selected' : ''}>Semantic Heading Chunks</option>
+              <option value="fixed" ${state.chunkStrategy === 'fixed' ? 'selected' : ''}>Fixed Window (95 words)</option>
+            </select>
+          </div>
+        </form>
+
+        ${qr ? `
+          <div class="answer-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <span class="pill teal">${esc(qr.synthesis_mode)} • Faithfulness ${Math.round(qr.faithfulness.score * 100)}% (${qr.faithfulness.supported_sentences}/${qr.faithfulness.total_sentences} sentences)</span>
+              <span class="mono small">${esc(qr.retrieval_mode)} • ${qr.latency_ms} ms</span>
+            </div>
+            <div class="answer-text">${esc(qr.answer)}</div>
+          </div>
+
+          <div style="margin-top:16px">
+            <h3 class="card-title" style="font-size:14px">Retrieved Chunks &amp; Attribution</h3>
+            ${qr.chunks.map((c) => `
+              <div class="chunk-card">
+                <div class="chunk-head">
+                  <div><strong>#${c.rank}</strong> <span class="mono" style="color:var(--teal)">${esc(c.id)}</span> — ${esc(c.doc_title)} <span class="small">(${esc(c.section)})</span></div>
+                  <span class="pill gray">score ${c.score}</span>
+                </div>
+                <div class="chunk-scores">
+                  <span>BM25=${c.bm25_score} (rank #${c.bm25_rank})</span>
+                  <span>Dense=${c.dense_score} (rank #${c.dense_rank})</span>
+                  <span>RRF=${c.rrf_score}</span>
+                  <span>${c.word_count} words</span>
+                </div>
+                <div class="chunk-body">${esc(c.text)}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div style="margin-top:14px" class="small">Submit a query or click a benchmark prompt on the right to inspect RRF rankings and citation faithfulness.</div>'}
+      </div>
+
+      <div class="card" style="height:fit-content">
+        <h3 class="card-title">Benchmark Test Prompts</h3>
+        <p class="card-sub">Designed to stress-test exact token matches (BM25) alongside paraphrased concepts (Dense).</p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+          ${SAMPLE_QUERIES.map((q) => `<button class="btn sm" style="justify-content:flex-start;text-align:left;line-height:1.4" onclick="runSample('${esc(q)}')">${esc(q)}</button>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function runSample(q) {
+  document.getElementById('qInput').value = q;
+  submitQuery();
+}
+
+async function submitQuery(ev) {
+  if (ev) ev.preventDefault();
+  const q = document.getElementById('qInput').value.trim();
+  if (!q) return;
+  const btn = document.getElementById('qBtn');
+  btn.disabled = true; btn.textContent = 'Searching...';
+  try {
+    state.queryResult = await api('/api/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: q,
+        retrieval_mode: state.retrievalMode,
+        chunk_strategy: state.chunkStrategy,
+        top_k: 4,
+      }),
+    });
+    render();
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    const b = document.getElementById('qBtn');
+    if (b) { b.disabled = false; b.textContent = 'Search & Synthesize'; }
+  }
+}
+
+function renderBenchTab() {
+  const s = state.evalSuite;
+  document.getElementById('view').innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 class="card-title">Quantitative Retrieval &amp; Chunking Ablation</h2>
+          <p class="card-sub">Executes all ${state.corpus?.stats?.benchmark_queries || 10} labeled queries across BM25, Dense SVD, Hybrid RRF, and Semantic vs. Fixed chunkers.</p>
+        </div>
+        <button class="btn primary" id="benchBtn" onclick="runBench()">Run Full Benchmark</button>
+      </div>
+
+      ${s ? `
+        <div style="overflow-x:auto;margin-top:16px">
+          <table class="tbl">
+            <thead>
+              <tr><th>Chunking</th><th>Retriever</th><th>Chunks</th><th>Recall@3</th><th>MRR@5</th><th>Faithfulness</th><th>p50 / p95 Latency</th></tr>
+            </thead>
+            <tbody>
+              ${s.results.map((r) => `
+                <tr>
+                  <td><span class="pill gray">${esc(r.chunk_strategy)}</span></td>
+                  <td class="mono" style="font-weight:600">${esc(r.retrieval_mode)}</td>
+                  <td class="mono">${r.chunk_count}</td>
+                  <td><span class="bar-track"><i class="bar-fill" style="width:${Math.round(r.recall_at_3 * 100)}%"></i></span><span class="mono">${(r.recall_at_3 * 100).toFixed(1)}%</span></td>
+                  <td class="mono" style="font-weight:600">${r.mrr_at_5}</td>
+                  <td class="mono">${(r.faithfulness * 100).toFixed(1)}%</td>
+                  <td class="mono">${r.p50_ms} / ${r.p95_ms} ms</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : '<div style="margin-top:16px" class="small">Click "Run Full Benchmark" to measure Recall@3, MRR@5, Faithfulness, and Latency live.</div>'}
+    </div>
+  `;
+}
+
+async function runBench() {
+  const btn = document.getElementById('benchBtn');
+  btn.disabled = true; btn.textContent = 'Running 40 eval queries...';
+  try {
+    state.evalSuite = await api('/api/evaluate', { method: 'POST' });
+    showToast('Ablation benchmark completed and saved to SQLite.');
+    render();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderCorpusTab() {
+  const docs = state.corpus?.documents || [];
+  const chunks = state.corpus?.chunks || [];
+  document.getElementById('view').innerHTML = `
+    <div class="split">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <div>
+            <h2 class="card-title">Chunk Inspector (${chunks.length} chunks • ${esc(state.chunkStrategy)})</h2>
+            <p class="card-sub">Switch chunkers to inspect boundary preservation vs. sliding-window splits.</p>
+          </div>
+          <select class="select" style="max-width:190px" onchange="state.chunkStrategy=this.value;bootstrap()">
+            <option value="semantic" ${state.chunkStrategy === 'semantic' ? 'selected' : ''}>Semantic Heading Chunker</option>
+            <option value="fixed" ${state.chunkStrategy === 'fixed' ? 'selected' : ''}>Fixed Window (95 words)</option>
+          </select>
+        </div>
+        ${chunks.slice(0, 14).map((c) => `
+          <div class="chunk-card">
+            <div class="chunk-head">
+              <div><span class="mono" style="color:var(--teal)">${esc(c.id)}</span> — <strong>${esc(c.doc_title)}</strong></div>
+              <span class="pill gray">${esc(c.section)} • ${c.word_count}w</span>
+            </div>
+            <div class="chunk-body">${esc(c.text)}</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card">
+          <h3 class="card-title">Index Custom Document</h3>
+          <p class="card-sub">Upload a `.pdf`, `.md`, or `.txt` file to index alongside the core corpus.</p>
+          <form onsubmit="uploadDoc(event)" style="margin-top:12px;display:flex;flex-direction:column;gap:9px">
+            <input class="input" id="docTitle" placeholder="Title (optional)" />
+            <input class="input" id="docFile" type="file" accept=".pdf,.md,.txt" required />
+            <button class="btn primary" type="submit">Upload &amp; Re-Index</button>
+          </form>
+          <button class="btn sm" style="margin-top:10px" onclick="resetCorpus()">Reset Seeded Corpus (${docs.length} docs)</button>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Indexed Documents (${docs.length})</h3>
+          ${docs.map((d) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:13px">${esc(d.title)}</div><div class="mono small">${esc(d.id)} • ${esc(d.category)}</div></div>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function uploadDoc(ev) {
+  ev.preventDefault();
+  const f = document.getElementById('docFile');
+  if (!f.files.length) return;
+  const fd = new FormData();
+  fd.append('file', f.files[0]);
+  fd.append('title', document.getElementById('docTitle').value.trim());
+  try {
+    await api('/api/corpus/upload', { method: 'POST', body: fd });
+    showToast('Document indexed into hybrid search corpus.');
+    bootstrap();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function resetCorpus() {
+  try {
+    await api('/api/corpus/reset', { method: 'POST' });
+    showToast('Restored default 5-document benchmark corpus.');
+    bootstrap();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+bootstrap();
+</script>
+</body>
+</html>
