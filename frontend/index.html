@@ -777,22 +777,58 @@ async function runBench() {
   }
 }
 
-function renderCorpusTab() {
-  const docs = state.corpus?.documents || [];
-  const allChunks = state.corpus?.chunks || [];
+function getFilteredCorpusChunks(allChunks) {
   const searchLow = state.corpusSearch.trim().toLowerCase();
-  const visibleChunks = allChunks.filter((c) => {
+  return allChunks.filter((c) => {
     if (state.corpusDocFilter !== 'all' && c.doc_id !== state.corpusDocFilter) return false;
     if (searchLow && !(`${c.id} ${c.doc_title} ${c.section} ${c.text}`.toLowerCase().includes(searchLow))) return false;
     return true;
   });
+}
+
+function renderCorpusChunkListHtml(visibleChunks) {
+  if (!visibleChunks.length) {
+    return '<div class="small" style="padding:18px 0">No chunks match the current document/search filter.</div>';
+  }
+  return visibleChunks.map((c) => `
+    <div class="chunk-card">
+      <div class="chunk-head">
+        <div style="min-width:0"><span class="mono" style="color:var(--teal)">${esc(c.id)}</span> &mdash; <strong>${esc(c.doc_title)}</strong></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="pill gray">${esc(c.section)} &bull; ${c.word_count}w</span>
+          <button class="btn sm" type="button" onclick="openDocReader('${esc(c.doc_id)}')">Full Doc</button>
+        </div>
+      </div>
+      <div class="chunk-body">${esc(c.text)}</div>
+    </div>
+  `).join('');
+}
+
+function updateCorpusSearch(val) {
+  state.corpusSearch = val;
+  const allChunks = state.corpus?.chunks || [];
+  const visibleChunks = getFilteredCorpusChunks(allChunks);
+  const heading = document.getElementById('corpusChunkHeading');
+  const list = document.getElementById('corpusChunkList');
+  if (heading) {
+    heading.innerHTML = `Chunk Inspector (${visibleChunks.length} of ${allChunks.length} chunks &bull; ${esc(state.chunkStrategy)})`;
+  }
+  if (list) {
+    list.innerHTML = renderCorpusChunkListHtml(visibleChunks);
+  }
+}
+
+function renderCorpusTab() {
+  const docs = state.corpus?.documents || [];
+  const allChunks = state.corpus?.chunks || [];
+  const visibleChunks = getFilteredCorpusChunks(allChunks);
 
   document.getElementById('view').innerHTML = `
     <div class="split">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
           <div>
-            <h2 class="card-title">Chunk Inspector (${visibleChunks.length} of ${allChunks.length} chunks &bull; ${esc(state.chunkStrategy)})</h2>
+            <h2 class="card-title" id="corpusChunkHeading">Chunk Inspector (${visibleChunks.length} of ${allChunks.length} chunks &bull; ${esc(state.chunkStrategy)})</h2>
             <p class="card-sub">Switch chunkers or filter by document to inspect heading boundary preservation vs. sliding-window splits.</p>
           </div>
           <select class="select" style="max-width:205px" aria-label="Chunking strategy" onchange="state.chunkStrategy=this.value;bootstrap()">
@@ -806,21 +842,12 @@ function renderCorpusTab() {
             <option value="all" ${state.corpusDocFilter === 'all' ? 'selected' : ''}>All Documents (${docs.length})</option>
             ${docs.map((d) => `<option value="${esc(d.id)}" ${state.corpusDocFilter === d.id ? 'selected' : ''}>${esc(d.id)} &mdash; ${esc(d.title)}</option>`).join('')}
           </select>
-          <input class="input" style="flex:1;min-width:180px" value="${esc(state.corpusSearch)}" oninput="state.corpusSearch=this.value;render()" placeholder="Filter chunks by keyword or chunk ID..." />
+          <input class="input" id="corpusSearchInput" style="flex:1;min-width:180px" value="${esc(state.corpusSearch)}" oninput="updateCorpusSearch(this.value)" placeholder="Filter chunks by keyword or chunk ID..." />
         </div>
 
-        ${visibleChunks.length ? visibleChunks.map((c) => `
-          <div class="chunk-card">
-            <div class="chunk-head">
-              <div style="min-width:0"><span class="mono" style="color:var(--teal)">${esc(c.id)}</span> &mdash; <strong>${esc(c.doc_title)}</strong></div>
-              <div style="display:flex;gap:6px;align-items:center">
-                <span class="pill gray">${esc(c.section)} &bull; ${c.word_count}w</span>
-                <button class="btn sm" type="button" onclick="openDocReader('${esc(c.doc_id)}')">Full Doc</button>
-              </div>
-            </div>
-            <div class="chunk-body">${esc(c.text)}</div>
-          </div>
-        `).join('') : '<div class="small" style="padding:18px 0">No chunks match the current document/search filter.</div>'}
+        <div id="corpusChunkList">
+          ${renderCorpusChunkListHtml(visibleChunks)}
+        </div>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:16px">
