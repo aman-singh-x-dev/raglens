@@ -10,8 +10,9 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app import main  # noqa: E402
 from app.chunker import build_chunks  # noqa: E402
+from app.corpus import EVAL_BENCHMARK_SET  # noqa: E402
 from app.evaluator import evaluate_configuration  # noqa: E402
-from app.generator import compute_faithfulness  # noqa: E402
+from app.generator import compute_faithfulness, local_extractive_synthesize  # noqa: E402
 from app.store import init_db, list_documents, reset_corpus  # noqa: E402
 
 init_db()
@@ -24,8 +25,8 @@ def test_chunking_strategies_and_corpus():
     assert len(docs) == 5
     sem = build_chunks(docs, "semantic")
     fix = build_chunks(docs, "fixed")
-    assert len(sem) >= 10
-    assert len(fix) >= 10
+    assert len(sem) >= 15
+    assert len(fix) >= 15
     assert all(c["strategy"] == "semantic" for c in sem)
     assert all(c["strategy"] == "fixed" for c in fix)
 
@@ -36,20 +37,38 @@ def test_hybrid_rrf_retrieval_and_benchmark_metrics():
     hyb = evaluate_configuration(docs, "semantic", "hybrid_rrf")
     bm25 = evaluate_configuration(docs, "semantic", "bm25")
     dense = evaluate_configuration(docs, "semantic", "dense")
+    fixed_hyb = evaluate_configuration(docs, "fixed", "hybrid_rrf")
 
-    assert hyb["recall_at_3"] >= 0.8
-    assert hyb["mrr_at_5"] >= 0.75
-    assert hyb["faithfulness"] >= 0.8
+    n_queries = len(EVAL_BENCHMARK_SET)
+    assert n_queries == 20
+    assert bm25["query_count"] == n_queries and dense["query_count"] == n_queries
+    assert hyb["recall_at_3"] >= bm25["recall_at_3"]
+    assert hyb["recall_at_3"] >= dense["recall_at_3"]
+    assert hyb["mrr_at_5"] > bm25["mrr_at_5"]
+    assert hyb["mrr_at_5"] > dense["mrr_at_5"]
+    assert hyb["mrr_at_5"] > fixed_hyb["mrr_at_5"]
+    assert hyb["faithfulness"] >= 0.95
     assert hyb["p95_ms"] >= hyb["p50_ms"] >= 0.0
-    assert bm25["query_count"] == 10 and dense["query_count"] == 10
+    assert bm25["recall_at_3"] < 1.0 or dense["recall_at_3"] < 1.0
 
 
-def test_faithfulness_flags_ungrounded_numbers():
+def test_faithfulness_flags_ungrounded_numbers_and_handles_citations():
     chunks = [{"id": "C-1", "text": "Rated pressure threshold is 20 bar under technical clause 3.1."}]
     grounded = compute_faithfulness("Rated pressure threshold is 20 bar under technical clause 3.1.", chunks)
+    cited_after_period = compute_faithfulness("Rated pressure threshold is 20 bar under technical clause 3.1. [C-1]", chunks)
+    cited_before_period = compute_faithfulness("Rated pressure threshold is 20 bar under technical clause 3.1 [C-1].", chunks)
     hallucinated = compute_faithfulness("Rated pressure threshold is 999 bar with 400 volts required.", chunks)
+    subtotal_mismatch = compute_faithfulness("Rated pressure threshold is 200 bar under technical clause 3.1.", chunks)
+
     assert grounded["score"] == 1.0
+    assert cited_after_period["score"] == 1.0 and cited_after_period["total_sentences"] == 1
+    assert cited_before_period["score"] == 1.0 and cited_before_period["total_sentences"] == 1
     assert hallucinated["score"] == 0.0
+    assert subtotal_mismatch["score"] == 0.0
+
+    synth = local_extractive_synthesize("What is the pressure threshold?", chunks)
+    assert "[C-1]." in synth
+    assert compute_faithfulness(synth, chunks)["score"] == 1.0
 
 
 def test_api_query_ablation_and_pdf_upload():
@@ -62,11 +81,18 @@ def test_api_query_ablation_and_pdf_upload():
     qj = q.json()
     assert qj["synthesis_mode"] == "LOCAL_EXTRACTIVE"
     assert qj["chunks"][0]["doc_id"] == "DOC-RAG-02"
-    assert qj["faithfulness"]["score"] >= 0.5
+    assert qj["faithfulness"]["score"] >= 0.9
+
+    # Validation edge cases
+    assert client.post("/api/query", json={"query": "   "}).status_code == 400
+    assert client.post("/api/query", json={"query": "test", "retrieval_mode": "invalid"}).status_code == 422
 
     ev = client.post("/api/evaluate")
     assert ev.status_code == 200
-    assert len(ev.json()["results"]) == 4
+    evj = ev.json()
+    assert len(evj["results"]) == 4
+    assert all("per_query" in r and len(r["per_query"]) == 20 for r in evj["results"])
+    assert all("category" in pq and "top_chunk_ids" in pq for pq in evj["results"][0]["per_query"])
 
     doc = pymupdf.open()
     page = doc.new_page()
@@ -82,5 +108,12 @@ def test_api_query_ablation_and_pdf_upload():
     q2 = client.post("/api/query", json={"query": "What is the custom heartbeat interval?", "retrieval_mode": "hybrid_rrf"})
     assert q2.status_code == 200
     assert "250" in q2.json()["answer"]
+
+    bad_up = client.post(
+        "/api/corpus/upload",
+        data={"title": "Bad"},
+        files={"file": ("notes.exe", b"binary", "application/octet-stream")},
+    )
+    assert bad_up.status_code == 400
 
     assert client.post("/api/corpus/reset").status_code == 200

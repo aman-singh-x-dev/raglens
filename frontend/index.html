@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>RAG Eval Bench — Hybrid Retrieval & Attribution Workbench</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -21,23 +22,29 @@
   --teal-dark: #115e59;
   --teal-soft: #f0fdfa;
   --teal-bd: #99f6e4;
+  --sky: #0284c7;
+  --sky-soft: #f0f9ff;
   --amber: #b45309;
   --amber-soft: #fffbeb;
+  --red: #b91c1c;
+  --red-soft: #fef2f2;
+  --red-bd: #fecaca;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: hidden; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; color: inherit; }
 
 .topbar {
   background: #0f172a; color: #f8fafc;
-  padding: 14px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   border-bottom: 1px solid #1e293b;
 }
-.brand { display: flex; align-items: center; gap: 11px; }
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .brand-icon {
-  width: 34px; height: 34px; border-radius: 8px; background: var(--teal); color: #fff;
+  width: 36px; height: 36px; border-radius: 9px; background: var(--teal); color: #fff;
   display: grid; place-items: center; flex-shrink: 0;
 }
 .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
@@ -47,82 +54,162 @@ button, input, select { font: inherit; color: inherit; }
 .nav-tab {
   background: transparent; border: 1px solid #334155; color: #cbd5e1;
   padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 .nav-tab:hover { background: #1e293b; color: #fff; }
 .nav-tab.active { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
 
-.wrap { max-width: 1360px; margin: 0 auto; padding: 22px 24px 48px; }
+.wrap { max-width: 1360px; margin: 0 auto; padding: 20px 24px 52px; }
 .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
 .kpi { padding: 14px 16px; }
 .kpi-lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-.kpi-val { font-size: 24px; font-weight: 700; margin-top: 5px; font-variant-numeric: tabular-nums; }
+.kpi-val { font-size: 23px; font-weight: 700; margin-top: 5px; font-variant-numeric: tabular-nums; }
+.kpi-val.engine { font-size: 16px; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowrap { white-space: nowrap; }
 .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
-.split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(310px, 0.65fr); gap: 16px; }
-.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 0.6fr); gap: 16px; align-items: start; }
 .section { margin-top: 16px; }
 
-.card-title { margin: 0; font-size: 15px; font-weight: 600; }
-.card-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.card-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.card-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
 .mono { font-family: var(--mono); font-size: 12px; }
 .small { font-size: 12px; color: var(--muted); }
 
 .pill {
-  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
   font-size: 11px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
 }
 .pill.teal { background: var(--teal-soft); color: var(--teal); border-color: var(--teal-bd); }
+.pill.sky { background: var(--sky-soft); color: var(--sky); border-color: #bae6fd; }
 .pill.amber { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
+.pill.red { background: var(--red-soft); color: var(--red); border-color: var(--red-bd); }
 .pill.gray { background: var(--alt); color: var(--soft); border-color: var(--line); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid var(--line-2); background: var(--surface); color: var(--ink);
   border-radius: 8px; padding: 8px 13px; font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.btn:hover:not(:disabled) { background: var(--alt); }
+.btn:hover:not(:disabled) { background: var(--alt); border-color: #94a3b8; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
 .btn.primary:hover:not(:disabled) { background: var(--teal-dark); }
 .btn.sm { padding: 5px 10px; font-size: 12px; }
+.btn.active-filter { background: #0f172a; border-color: #0f172a; color: #fff; }
 
 .input, .select {
   width: 100%; border: 1px solid var(--line-2); border-radius: 8px;
-  padding: 8px 11px; font-size: 13.5px; background: var(--surface);
+  padding: 8px 11px; font-size: 13.5px; background: var(--surface); min-width: 0;
 }
 .input:focus, .select:focus { outline: 2px solid #99f6e4; border-color: var(--teal); }
+
+.alert-err {
+  margin-top: 10px; padding: 10px 13px; border-radius: 8px;
+  background: var(--red-soft); border: 1px solid var(--red-bd); color: var(--red);
+  font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
 
 .answer-box {
   margin-top: 14px; background: #f8fafc; border: 1px solid var(--line);
   border-left: 3px solid var(--teal); border-radius: 10px; padding: 14px 16px;
 }
-.answer-text { font-size: 14px; line-height: 1.6; color: var(--ink); white-space: pre-wrap; }
+.answer-text { font-size: 14px; line-height: 1.65; color: var(--ink); }
+.cite-tag {
+  display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600;
+  color: var(--teal-dark); background: var(--teal-soft); border: 1px solid var(--teal-bd);
+  border-radius: 5px; padding: 0 5px; margin: 0 1px; vertical-align: baseline;
+}
+
+.faith-details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.faith-row {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  padding: 7px 9px; border-radius: 8px; background: #fff; border: 1px solid var(--line); margin-top: 6px;
+  font-size: 12.5px;
+}
 
 .chunk-card {
   border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 10px; background: #fff;
 }
 .chunk-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.chunk-scores { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 11.5px; font-family: var(--mono); color: var(--soft); }
-.chunk-body { margin-top: 8px; font-size: 13px; color: var(--soft); line-height: 1.5; }
+.chunk-scores { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 11.5px; font-family: var(--mono); color: var(--soft); }
+.score-chip { background: var(--alt); padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line); }
+.chunk-body { margin-top: 8px; font-size: 13px; color: var(--soft); line-height: 1.55; white-space: pre-wrap; }
 
-.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-.tbl th, .tbl td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+.tbl-wrap { overflow-x: auto; width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 620px; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: middle; }
+.tbl tbody tr:last-child td { border-bottom: none; }
 .tbl th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: #f8fafc; }
+.tbl tr.clickable { cursor: pointer; transition: background 0.12s ease; }
+.tbl tr.clickable:hover { background: #f8fafc; }
+.tbl tr.clickable.selected-row { background: var(--teal-soft); }
+.tbl tr.clickable.selected-row td:first-child { box-shadow: inset 3px 0 0 var(--teal); }
 
-.bar-track { width: 110px; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.bar-track { width: 88px; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 7px; }
 .bar-fill { display: block; height: 100%; background: var(--teal); }
 
-.toast { position: fixed; right: 20px; bottom: 20px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 13px; z-index: 50; }
+.chart-box {
+  margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fcfcfd;
+}
+.chart-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--soft); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+.per-query-box {
+  margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: #fff;
+}
+.filter-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; margin-bottom: 12px; }
+
+.doc-item {
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+.doc-item:last-child { border-bottom: none; }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 60;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal {
+  background: #fff; border: 1px solid var(--line); border-radius: 14px;
+  width: 100%; max-width: 780px; max-height: 86vh; display: flex; flex-direction: column;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+}
+.modal-head {
+  padding: 16px 20px; border-bottom: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+}
+.modal-body { padding: 18px 20px; overflow-y: auto; line-height: 1.65; color: var(--soft); }
+.modal-body h2 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+.modal-body h3 { margin: 16px 0 6px; font-size: 14.5px; color: var(--ink); }
+.modal-body p { margin: 0 0 10px; font-size: 13.5px; }
+.modal-foot {
+  padding: 12px 20px; border-top: 1px solid var(--line); background: #f8fafc;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  border-radius: 0 0 14px 14px;
+}
+
+.toast { position: fixed; right: 16px; bottom: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 13px; z-index: 70; max-width: calc(100vw - 32px); }
 .toast.err { background: #991b1b; }
 
 @media (max-width: 960px) {
   .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .split, .two-col { grid-template-columns: 1fr; }
+  .split { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .topbar { padding: 12px 16px; }
-  .wrap { padding: 14px 14px 40px; }
+  .topbar { padding: 12px 14px; }
+  .wrap { padding: 14px 12px 40px; }
+  .card { padding: 14px; }
+  .nav-tabs { width: 100%; }
+  .nav-tab { flex: 1 1 auto; text-align: center; padding: 7px 9px; font-size: 12.5px; }
+  .kpi-val { font-size: 20px; }
+  .kpi-val.engine { font-size: 13px; }
+  .control-row { flex-direction: column; }
+  .control-row .select, .control-row .btn { max-width: 100% !important; width: 100%; }
 }
 </style>
 </head>
@@ -139,17 +226,19 @@ button, input, select { font: inherit; color: inherit; }
       <p>Okapi BM25 + Dense SVD Cosine + Reciprocal Rank Fusion</p>
     </div>
   </div>
-  <nav class="nav-tabs">
+  <nav class="nav-tabs" aria-label="Primary sections">
     <button class="nav-tab active" id="tab-query" onclick="setTab('query')">Query &amp; Attribution</button>
     <button class="nav-tab" id="tab-bench" onclick="setTab('bench')">Evaluation &amp; Ablation</button>
-    <button class="nav-tab" id="tab-corpus" onclick="setTab('corpus')">Corpus &amp; Chunk Inspector</button>
+    <button class="nav-tab" id="tab-corpus" onclick="setTab('corpus')">Corpus &amp; Chunks</button>
   </nav>
 </header>
 
 <main class="wrap">
   <div class="kpi-row" id="kpis"></div>
+  <div id="globalError"></div>
   <div id="view"></div>
 </main>
+<div id="modalSlot"></div>
 <div id="toastSlot"></div>
 
 <script>
@@ -159,20 +248,66 @@ const state = {
   corpus: null,
   chunkStrategy: 'semantic',
   retrievalMode: 'hybrid_rrf',
+  queryText: 'How do you prevent duplicate payment orders when a client retries a checkout request?',
   queryResult: null,
+  queryError: null,
+  showFaithDetails: false,
   evalSuite: null,
   evalHistory: [],
+  selectedConfigIdx: 2,
+  pqStatusFilter: 'all',
+  pqCatFilter: 'all',
+  corpusDocFilter: 'all',
+  corpusSearch: '',
+  uploadError: null,
+  readerDocId: null,
+  busyQuery: false,
+  busyBench: false,
+  busyUpload: false,
 };
 
 const SAMPLE_QUERIES = [
-  'How do you prevent duplicate payment orders when a client retries a checkout request?',
-  'Which PSI thresholds indicate stable features versus critical covariate drift?',
-  'What smoothing formula combines sparse BM25 and dense cosine rankings without calibration?',
-  'What happens when an offered equipment model P100X differs from the BIS licence model P100?',
+  { tag: 'Core', text: 'How do you prevent duplicate payment orders when a client retries a checkout request?' },
+  { tag: 'Exact BM25', text: 'What causes ERR_LEDGER_DRIFT_DETECTED at 23:30?' },
+  { tag: 'Paraphrase Dense', text: 'Deduplicating repeated payment submissions using hashed payload identifiers' },
+  { tag: 'Paraphrase Dense', text: 'Canonicalizing uploaded directories to prevent escaping sandboxed folders' },
+  { tag: 'Cross-Concept RRF', text: 'Handling 5xx outages with 30-second breaker cooldowns and pod draining' },
 ];
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+}
+
+function formatAnswerHtml(text) {
+  const safe = esc(text);
+  return safe.replace(/\[([A-Za-z0-9_:\-./]+)\]/g, '<span class="cite-tag">[$1]</span>');
+}
+
+function renderMarkdownDoc(content) {
+  const lines = String(content || '').split(/\r?\n/);
+  const parts = [];
+  let para = [];
+  const flush = () => {
+    if (!para.length) return;
+    parts.push(`<p>${esc(para.join(' '))}</p>`);
+    para = [];
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      flush();
+    } else if (line.startsWith('## ')) {
+      flush();
+      parts.push(`<h3>${esc(line.slice(3))}</h3>`);
+    } else if (line.startsWith('# ')) {
+      flush();
+      parts.push(`<h2>${esc(line.slice(2))}</h2>`);
+    } else {
+      para.push(line);
+    }
+  }
+  flush();
+  return parts.join('');
 }
 
 function showToast(msg, isErr = false) {
@@ -181,14 +316,21 @@ function showToast(msg, isErr = false) {
   el.className = 'toast' + (isErr ? ' err' : '');
   el.textContent = msg;
   slot.appendChild(el);
-  setTimeout(() => el.remove(), 3400);
+  setTimeout(() => el.remove(), 3600);
 }
 
 async function api(url, opts) {
   const r = await fetch(url, opts);
   if (!r.ok) {
     let detail = await r.text();
-    try { detail = JSON.parse(detail).detail || detail; } catch {}
+    try {
+      const parsed = JSON.parse(detail);
+      if (Array.isArray(parsed.detail)) {
+        detail = parsed.detail.map((e) => e.msg || JSON.stringify(e)).join('; ');
+      } else {
+        detail = parsed.detail || detail;
+      }
+    } catch {}
     throw new Error(detail || `HTTP ${r.status}`);
   }
   return r.json();
@@ -206,7 +348,7 @@ async function bootstrap() {
   try {
     const [health, corpus, evals] = await Promise.all([
       api('/health'),
-      api('/api/corpus?chunk_strategy=' + state.chunkStrategy),
+      api('/api/corpus?chunk_strategy=' + encodeURIComponent(state.chunkStrategy)),
       api('/api/evaluations'),
     ]);
     state.health = health;
@@ -214,11 +356,32 @@ async function bootstrap() {
     state.evalHistory = evals.runs || [];
     if (state.evalHistory.length && !state.evalSuite) {
       state.evalSuite = state.evalHistory[0];
+      syncSelectedConfigIdx();
     }
+    document.getElementById('globalError').innerHTML = '';
     render();
   } catch (err) {
-    showToast(err.message, true);
+    document.getElementById('globalError').innerHTML =
+      `<div class="alert-err"><span>Failed to load workbench data: ${esc(err.message)}</span><button class="btn sm" onclick="bootstrap()">Retry</button></div>`;
+    render();
   }
+}
+
+function syncSelectedConfigIdx() {
+  const rows = state.evalSuite?.results || [];
+  if (!rows.length) {
+    state.selectedConfigIdx = 0;
+    return;
+  }
+  const win = state.evalSuite?.winner;
+  if (win) {
+    const idx = rows.findIndex((r) => r.chunk_strategy === win.chunk_strategy && r.retrieval_mode === win.retrieval_mode);
+    if (idx >= 0) {
+      state.selectedConfigIdx = idx;
+      return;
+    }
+  }
+  state.selectedConfigIdx = 0;
 }
 
 function renderKpis() {
@@ -226,10 +389,26 @@ function renderKpis() {
   const winner = state.evalSuite?.winner;
   const lastFaith = state.queryResult ? `${Math.round(state.queryResult.faithfulness.score * 100)}%` : '—';
   document.getElementById('kpis').innerHTML = `
-    <div class="card kpi"><div class="kpi-lbl">Indexed Documents</div><div class="kpi-val">${stats.document_count}</div><div class="kpi-sub">${stats.chunk_count} active chunks (${esc(state.chunkStrategy)})</div></div>
-    <div class="card kpi"><div class="kpi-lbl">Synthesis Engine</div><div class="kpi-val" style="font-size:16px;margin-top:8px">${esc(state.health?.model || 'LOCAL')}</div><div class="kpi-sub">Citation-grounded mode</div></div>
-    <div class="card kpi"><div class="kpi-lbl">Latest Faithfulness</div><div class="kpi-val">${lastFaith}</div><div class="kpi-sub">${state.queryResult ? `${state.queryResult.latency_ms} ms retrieval` : 'Run a query below'}</div></div>
-    <div class="card kpi"><div class="kpi-lbl">Best Benchmark MRR@5</div><div class="kpi-val">${winner ? winner.mrr_at_5 : '—'}</div><div class="kpi-sub">${winner ? `${winner.chunk_strategy} / ${winner.retrieval_mode}` : 'Run ablation suite'}</div></div>
+    <div class="card kpi">
+      <div class="kpi-lbl">Indexed Corpus</div>
+      <div class="kpi-val">${stats.document_count} docs</div>
+      <div class="kpi-sub">${stats.chunk_count} active chunks (${esc(state.chunkStrategy)})</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-lbl">Synthesis Engine</div>
+      <div class="kpi-val engine" title="${esc(state.health?.model || 'LOCAL_EXTRACTIVE')}">${esc(state.health?.model || 'LOCAL_EXTRACTIVE')}</div>
+      <div class="kpi-sub">Citation-grounded mode</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-lbl">Latest Faithfulness</div>
+      <div class="kpi-val">${lastFaith}</div>
+      <div class="kpi-sub">${state.queryResult ? `${state.queryResult.latency_ms} ms retrieval` : 'Submit a query below'}</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-lbl">Best Benchmark MRR@5</div>
+      <div class="kpi-val">${winner ? winner.mrr_at_5.toFixed(3) : '—'}</div>
+      <div class="kpi-sub">${winner ? `${esc(winner.chunk_strategy)} / ${esc(winner.retrieval_mode)}` : `${stats.benchmark_queries} eval queries ready`}</div>
+    </div>
   `;
 }
 
@@ -238,6 +417,7 @@ function render() {
   if (state.tab === 'query') renderQueryTab();
   else if (state.tab === 'bench') renderBenchTab();
   else renderCorpusTab();
+  renderReaderModal();
 }
 
 function renderQueryTab() {
@@ -248,75 +428,116 @@ function renderQueryTab() {
         <h2 class="card-title">Hybrid Retrieval &amp; Grounded Synthesis</h2>
         <p class="card-sub">Compare Okapi BM25, Dense SVD Cosine, and Reciprocal Rank Fusion (RRF k=60) with chunk-level score attribution.</p>
         <form onsubmit="submitQuery(event)" style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input class="input" style="flex:1;min-width:240px" id="qInput" value="${esc(qr?.query || SAMPLE_QUERIES[0])}" placeholder="Ask a technical question over the indexed corpus..." />
-            <button class="btn primary" type="submit" id="qBtn">Search &amp; Synthesize</button>
+          <div class="control-row" style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="input" style="flex:1;min-width:220px" id="qInput" value="${esc(state.queryText)}" oninput="state.queryText=this.value" placeholder="Ask a technical question over the indexed corpus..." />
+            <button class="btn primary" type="submit" id="qBtn" ${state.busyQuery ? 'disabled' : ''}>${state.busyQuery ? 'Searching...' : 'Search & Synthesize'}</button>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <select class="select" style="max-width:230px" id="qMode" onchange="state.retrievalMode=this.value">
+          <div class="control-row" style="display:flex;gap:8px;flex-wrap:wrap">
+            <select class="select" style="max-width:240px" id="qMode" aria-label="Retrieval mode" onchange="state.retrievalMode=this.value">
               <option value="hybrid_rrf" ${state.retrievalMode === 'hybrid_rrf' ? 'selected' : ''}>Hybrid RRF (BM25 + Dense)</option>
               <option value="bm25" ${state.retrievalMode === 'bm25' ? 'selected' : ''}>Sparse Okapi BM25</option>
               <option value="dense" ${state.retrievalMode === 'dense' ? 'selected' : ''}>Dense SVD Cosine</option>
             </select>
-            <select class="select" style="max-width:205px" id="qChunk" onchange="state.chunkStrategy=this.value;bootstrap()">
+            <select class="select" style="max-width:220px" id="qChunk" aria-label="Chunking strategy" onchange="state.chunkStrategy=this.value;bootstrap()">
               <option value="semantic" ${state.chunkStrategy === 'semantic' ? 'selected' : ''}>Semantic Heading Chunks</option>
               <option value="fixed" ${state.chunkStrategy === 'fixed' ? 'selected' : ''}>Fixed Window (95 words)</option>
             </select>
           </div>
         </form>
 
+        ${state.queryError ? `<div class="alert-err"><span>${esc(state.queryError)}</span><button class="btn sm" onclick="state.queryError=null;render()">Dismiss</button></div>` : ''}
+
         ${qr ? `
           <div class="answer-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-              <span class="pill teal">${esc(qr.synthesis_mode)} • Faithfulness ${Math.round(qr.faithfulness.score * 100)}% (${qr.faithfulness.supported_sentences}/${qr.faithfulness.total_sentences} sentences)</span>
-              <span class="mono small">${esc(qr.retrieval_mode)} • ${qr.latency_ms} ms</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <span class="pill teal">${esc(qr.synthesis_mode)}</span>
+                <span class="pill ${qr.faithfulness.score >= 0.9 ? 'teal' : 'amber'}">Faithfulness ${Math.round(qr.faithfulness.score * 100)}% (${qr.faithfulness.supported_sentences}/${qr.faithfulness.total_sentences} sentences)</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <span class="mono small">${esc(qr.retrieval_mode)} &bull; ${qr.latency_ms} ms</span>
+                <button class="btn sm" type="button" onclick="state.showFaithDetails=!state.showFaithDetails;render()">${state.showFaithDetails ? 'Hide Checks' : 'Inspect Checks'}</button>
+              </div>
             </div>
-            <div class="answer-text">${esc(qr.answer)}</div>
+            <div class="answer-text">${formatAnswerHtml(qr.answer)}</div>
+            ${state.showFaithDetails && qr.faithfulness.details?.length ? `
+              <div class="faith-details">
+                <div class="small" style="font-weight:600;margin-bottom:4px">Sentence Grounding Verification</div>
+                ${qr.faithfulness.details.map((d) => `
+                  <div class="faith-row">
+                    <div style="min-width:0;flex:1">
+                      <div>${esc(d.sentence)}</div>
+                      <div class="mono small" style="margin-top:3px">best=${esc(d.best_chunk_id)} &bull; overlap=${Math.round(d.overlap * 100)}% &bull; numbers=${d.numeric_verified === false ? 'MISMATCH' : 'OK'}</div>
+                    </div>
+                    <span class="pill ${d.supported ? 'teal' : 'red'}">${d.supported ? 'SUPPORTED' : 'FLAGGED'}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
           </div>
 
           <div style="margin-top:16px">
-            <h3 class="card-title" style="font-size:14px">Retrieved Chunks &amp; Attribution</h3>
+            <h3 class="card-title" style="font-size:14px">Retrieved Chunks &amp; Attribution (${qr.chunks.length})</h3>
             ${qr.chunks.map((c) => `
               <div class="chunk-card">
                 <div class="chunk-head">
-                  <div><strong>#${c.rank}</strong> <span class="mono" style="color:var(--teal)">${esc(c.id)}</span> — ${esc(c.doc_title)} <span class="small">(${esc(c.section)})</span></div>
-                  <span class="pill gray">score ${c.score}</span>
+                  <div style="min-width:0"><strong>#${c.rank}</strong> <span class="mono" style="color:var(--teal)">${esc(c.id)}</span> &mdash; ${esc(c.doc_title)} <span class="small">(${esc(c.section)})</span></div>
+                  <div style="display:flex;gap:6px;align-items:center">
+                    <span class="pill gray">score ${c.score}</span>
+                    <button class="btn sm" type="button" onclick="openDocReader('${esc(c.doc_id)}')">Read Doc</button>
+                  </div>
                 </div>
                 <div class="chunk-scores">
-                  <span>BM25=${c.bm25_score} (rank #${c.bm25_rank})</span>
-                  <span>Dense=${c.dense_score} (rank #${c.dense_rank})</span>
-                  <span>RRF=${c.rrf_score}</span>
-                  <span>${c.word_count} words</span>
+                  <span class="score-chip">BM25=${c.bm25_score} (#${c.bm25_rank})</span>
+                  <span class="score-chip">Dense=${c.dense_score} (#${c.dense_rank})</span>
+                  <span class="score-chip">RRF=${c.rrf_score}</span>
+                  <span class="score-chip">${c.word_count} words</span>
                 </div>
                 <div class="chunk-body">${esc(c.text)}</div>
               </div>
             `).join('')}
           </div>
-        ` : '<div style="margin-top:14px" class="small">Submit a query or click a benchmark prompt on the right to inspect RRF rankings and citation faithfulness.</div>'}
+        ` : '<div style="margin-top:14px" class="small">Submit a query or click a prompt on the right to inspect RRF rankings and sentence-level citation faithfulness.</div>'}
       </div>
 
-      <div class="card" style="height:fit-content">
-        <h3 class="card-title">Benchmark Test Prompts</h3>
-        <p class="card-sub">Designed to stress-test exact token matches (BM25) alongside paraphrased concepts (Dense).</p>
+      <div class="card">
+        <h3 class="card-title">Ablation Test Prompts</h3>
+        <p class="card-sub">Contrast exact identifier lookups (BM25) against morphological paraphrases (Dense) and multi-facet queries (RRF).</p>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
-          ${SAMPLE_QUERIES.map((q) => `<button class="btn sm" style="justify-content:flex-start;text-align:left;line-height:1.4" onclick="runSample('${esc(q)}')">${esc(q)}</button>`).join('')}
+          ${SAMPLE_QUERIES.map((q, idx) => `
+            <button class="btn sm" type="button" style="flex-direction:column;align-items:flex-start;text-align:left;gap:4px;padding:9px 11px" onclick="runSampleIdx(${idx})">
+              <span class="pill ${q.tag.includes('BM25') ? 'sky' : q.tag.includes('Dense') ? 'amber' : q.tag.includes('RRF') ? 'teal' : 'gray'}">${esc(q.tag)}</span>
+              <span style="line-height:1.4">${esc(q.text)}</span>
+            </button>
+          `).join('')}
         </div>
       </div>
     </div>
   `;
 }
 
-function runSample(q) {
-  document.getElementById('qInput').value = q;
+function runSampleIdx(idx) {
+  const item = SAMPLE_QUERIES[idx];
+  if (!item) return;
+  state.queryText = item.text;
+  const inp = document.getElementById('qInput');
+  if (inp) inp.value = item.text;
   submitQuery();
 }
 
 async function submitQuery(ev) {
   if (ev) ev.preventDefault();
-  const q = document.getElementById('qInput').value.trim();
-  if (!q) return;
-  const btn = document.getElementById('qBtn');
-  btn.disabled = true; btn.textContent = 'Searching...';
+  const inp = document.getElementById('qInput');
+  const q = (inp ? inp.value : state.queryText).trim();
+  state.queryText = q;
+  if (!q) {
+    state.queryError = 'Please enter a technical question before running retrieval.';
+    render();
+    return;
+  }
+  state.queryError = null;
+  state.busyQuery = true;
+  render();
   try {
     state.queryResult = await api('/api/query', {
       method: 'POST',
@@ -328,112 +549,374 @@ async function submitQuery(ev) {
         top_k: 4,
       }),
     });
-    render();
   } catch (err) {
+    state.queryError = err.message;
     showToast(err.message, true);
   } finally {
-    const b = document.getElementById('qBtn');
-    if (b) { b.disabled = false; b.textContent = 'Search & Synthesize'; }
+    state.busyQuery = false;
+    render();
   }
+}
+
+function renderAblationSvg(results) {
+  const W = 720, H = 260;
+  const padL = 44, padR = 16, padT = 28, padB = 46;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const groupW = plotW / Math.max(1, results.length);
+  const barW = Math.min(26, (groupW - 26) / 3);
+  const colors = ['#0f766e', '#0284c7', '#d97706'];
+  const ticks = [0, 25, 50, 75, 100];
+
+  const modeLabel = (m) => (m === 'hybrid_rrf' ? 'Hybrid RRF' : m === 'bm25' ? 'BM25' : 'Dense SVD');
+
+  const grid = ticks.map((t) => {
+    const y = padT + plotH - (t / 100) * plotH;
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="${t === 0 ? 'none' : '3,3'}" />
+      <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#64748b" font-family="JetBrains Mono, monospace">${t}%</text>
+    `;
+  }).join('');
+
+  const groups = results.map((r, idx) => {
+    const cx = padL + idx * groupW + groupW / 2;
+    const vals = [r.recall_at_3 * 100, r.mrr_at_5 * 100, r.faithfulness * 100];
+    const startX = cx - (3 * barW + 8) / 2;
+    const isSel = idx === state.selectedConfigIdx;
+    const label = `${r.chunk_strategy === 'semantic' ? 'Sem' : 'Fix'} / ${modeLabel(r.retrieval_mode)}`;
+
+    const bars = vals.map((v, bIdx) => {
+      const h = Math.max(2, (v / 100) * plotH);
+      const x = startX + bIdx * (barW + 4);
+      const y = padT + plotH - h;
+      return `
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="3" fill="${colors[bIdx]}">
+          <title>${esc(label)}: ${v.toFixed(1)}%</title>
+        </rect>
+        <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155" font-family="JetBrains Mono, monospace">${Math.round(v)}%</text>
+      `;
+    }).join('');
+
+    return `
+      <g style="cursor:pointer" onclick="selectConfig(${idx})">
+        <rect x="${(padL + idx * groupW + 4).toFixed(1)}" y="${padT - 6}" width="${(groupW - 8).toFixed(1)}" height="${plotH + 34}" rx="8" fill="${isSel ? '#f0fdfa' : 'transparent'}" stroke="${isSel ? '#99f6e4' : 'transparent'}" />
+        ${bars}
+        <text x="${cx.toFixed(1)}" y="${H - 18}" text-anchor="middle" font-size="11.5" font-weight="${isSel ? '700' : '600'}" fill="${isSel ? '#0f766e' : '#0f172a'}">${esc(label)}</text>
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <div class="chart-box">
+      <div class="chart-head">
+        <div>
+          <strong style="font-size:13.5px">Ablation Comparison Chart</strong>
+          <span class="small" style="margin-left:8px">Click a bar group or table row below to inspect all ${results[0]?.query_count || 20} queries</span>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="legend-dot" style="background:#0f766e"></i>Recall@3</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#0284c7"></i>MRR@5</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#d97706"></i>Faithfulness</span>
+        </div>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Retrieval ablation comparison bar chart">
+        ${grid}
+        ${groups}
+      </svg>
+    </div>
+  `;
+}
+
+function selectConfig(idx) {
+  state.selectedConfigIdx = idx;
+  render();
 }
 
 function renderBenchTab() {
   const s = state.evalSuite;
+  const results = s?.results || [];
+  const selected = results[state.selectedConfigIdx] || results[0] || null;
+  const perQuery = selected?.per_query || [];
+
+  const filteredQueries = perQuery.filter((q) => {
+    if (state.pqStatusFilter === 'hits' && !q.hit_at_3) return false;
+    if (state.pqStatusFilter === 'misses' && q.hit_at_3) return false;
+    if (state.pqCatFilter !== 'all' && (q.category || 'core') !== state.pqCatFilter) return false;
+    return true;
+  });
+  const hitCount = perQuery.filter((q) => q.hit_at_3).length;
+  const missCount = perQuery.length - hitCount;
+
   document.getElementById('view').innerHTML = `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>
           <h2 class="card-title">Quantitative Retrieval &amp; Chunking Ablation</h2>
-          <p class="card-sub">Executes all ${state.corpus?.stats?.benchmark_queries || 10} labeled queries across BM25, Dense SVD, Hybrid RRF, and Semantic vs. Fixed chunkers.</p>
+          <p class="card-sub">Executes ${state.corpus?.stats?.benchmark_queries || 20} curated queries across BM25, Dense SVD, Hybrid RRF, and Semantic vs. Fixed chunkers.</p>
         </div>
-        <button class="btn primary" id="benchBtn" onclick="runBench()">Run Full Benchmark</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          ${state.evalHistory.length > 1 ? `
+            <select class="select" style="width:auto;max-width:210px" aria-label="Select past benchmark run" onchange="selectEvalRun(this.value)">
+              ${state.evalHistory.map((r, i) => `<option value="${i}" ${s?.id === r.id ? 'selected' : ''}>Run #${r.id} (${new Date(r.ts).toLocaleTimeString()})</option>`).join('')}
+            </select>
+          ` : ''}
+          <button class="btn primary" id="benchBtn" ${state.busyBench ? 'disabled' : ''} onclick="runBench()">${state.busyBench ? 'Running 80 queries...' : 'Run Full Benchmark'}</button>
+        </div>
       </div>
 
-      ${s ? `
-        <div style="overflow-x:auto;margin-top:16px">
+      ${s && results.length ? `
+        ${renderAblationSvg(results)}
+
+        <div class="tbl-wrap" style="margin-top:16px">
           <table class="tbl">
             <thead>
-              <tr><th>Chunking</th><th>Retriever</th><th>Chunks</th><th>Recall@3</th><th>MRR@5</th><th>Faithfulness</th><th>p50 / p95 Latency</th></tr>
+              <tr><th>Chunking</th><th>Retriever</th><th>Chunks</th><th>Recall@3</th><th>MRR@5</th><th>Faithfulness</th><th>p50 / p95</th><th>Details</th></tr>
             </thead>
             <tbody>
-              ${s.results.map((r) => `
-                <tr>
-                  <td><span class="pill gray">${esc(r.chunk_strategy)}</span></td>
-                  <td class="mono" style="font-weight:600">${esc(r.retrieval_mode)}</td>
-                  <td class="mono">${r.chunk_count}</td>
-                  <td><span class="bar-track"><i class="bar-fill" style="width:${Math.round(r.recall_at_3 * 100)}%"></i></span><span class="mono">${(r.recall_at_3 * 100).toFixed(1)}%</span></td>
-                  <td class="mono" style="font-weight:600">${r.mrr_at_5}</td>
-                  <td class="mono">${(r.faithfulness * 100).toFixed(1)}%</td>
-                  <td class="mono">${r.p50_ms} / ${r.p95_ms} ms</td>
-                </tr>
-              `).join('')}
+              ${results.map((r, idx) => {
+                const isWinner = s.winner && r.chunk_strategy === s.winner.chunk_strategy && r.retrieval_mode === s.winner.retrieval_mode;
+                const isSel = idx === state.selectedConfigIdx;
+                return `
+                  <tr class="clickable ${isSel ? 'selected-row' : ''}" onclick="selectConfig(${idx})">
+                    <td><span class="pill gray">${esc(r.chunk_strategy)}</span></td>
+                    <td>
+                      <span class="mono" style="font-weight:600">${esc(r.retrieval_mode)}</span>
+                      ${isWinner ? '<span class="pill teal" style="margin-left:6px">Best</span>' : ''}
+                    </td>
+                    <td class="mono">${r.chunk_count}</td>
+                    <td><span class="bar-track"><i class="bar-fill" style="width:${Math.round(r.recall_at_3 * 100)}%"></i></span><span class="mono">${(r.recall_at_3 * 100).toFixed(1)}%</span></td>
+                    <td class="mono" style="font-weight:600">${r.mrr_at_5.toFixed(3)}</td>
+                    <td class="mono">${(r.faithfulness * 100).toFixed(1)}%</td>
+                    <td class="mono">${r.p50_ms} / ${r.p95_ms} ms</td>
+                    <td><span class="pill ${isSel ? 'teal' : 'gray'}">${isSel ? 'Inspecting' : 'Inspect'}</span></td>
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>
         </div>
-      ` : '<div style="margin-top:16px" class="small">Click "Run Full Benchmark" to measure Recall@3, MRR@5, Faithfulness, and Latency live.</div>'}
+
+        ${selected ? `
+          <div class="per-query-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <h3 class="card-title">Per-Query Breakdown &mdash; <span class="mono" style="color:var(--teal)">${esc(selected.chunk_strategy)} / ${esc(selected.retrieval_mode)}</span></h3>
+                <p class="card-sub">${hitCount} hits @3 &bull; ${missCount} misses @3 &bull; ${perQuery.length} total queries</p>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn sm ${state.pqStatusFilter === 'all' ? 'active-filter' : ''}" onclick="state.pqStatusFilter='all';render()">All (${perQuery.length})</button>
+                <button class="btn sm ${state.pqStatusFilter === 'hits' ? 'active-filter' : ''}" onclick="state.pqStatusFilter='hits';render()">Hits (${hitCount})</button>
+                <button class="btn sm ${state.pqStatusFilter === 'misses' ? 'active-filter' : ''}" onclick="state.pqStatusFilter='misses';render()">Misses (${missCount})</button>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <span class="small" style="font-weight:600">Category:</span>
+              ${['all', 'core', 'exact_lookup', 'semantic_paraphrase', 'cross_concept'].map((cat) => `
+                <button class="btn sm ${state.pqCatFilter === cat ? 'active-filter' : ''}" onclick="state.pqCatFilter='${cat}';render()">${esc(cat === 'all' ? 'All' : cat.replace('_', ' '))}</button>
+              `).join('')}
+            </div>
+
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr><th>ID</th><th>Category</th><th>Query</th><th>Expected</th><th>Rank@3</th><th>RR</th><th>Faith</th><th>Latency</th><th>Top Retrieved</th></tr>
+                </thead>
+                <tbody>
+                  ${filteredQueries.length ? filteredQueries.map((q) => `
+                    <tr>
+                      <td class="mono nowrap" style="font-weight:600">${esc(q.id)}</td>
+                      <td><span class="pill ${q.category === 'exact_lookup' ? 'sky' : q.category === 'semantic_paraphrase' ? 'amber' : q.category === 'cross_concept' ? 'teal' : 'gray'}">${esc((q.category || 'core').replace('_', ' '))}</span></td>
+                      <td style="min-width:220px">${esc(q.query)}</td>
+                      <td class="mono nowrap">${esc(q.expected_doc_id)}</td>
+                      <td class="nowrap">
+                        <span class="pill ${q.hit_at_3 ? 'teal' : 'red'}">
+                          ${q.hit_at_3 ? `HIT #${q.first_hit_rank ?? '?'}` : (q.first_hit_rank ? `MISS (#${q.first_hit_rank})` : 'MISS')}
+                        </span>
+                      </td>
+                      <td class="mono nowrap">${Number(q.reciprocal_rank).toFixed(3)}</td>
+                      <td class="mono nowrap">${Math.round(q.faithfulness * 100)}%</td>
+                      <td class="mono nowrap">${q.latency_ms} ms</td>
+                      <td class="mono small">${esc((q.top_chunk_ids && q.top_chunk_ids.length ? q.top_chunk_ids.join(', ') : q.top_chunk_id) || '—')}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="9" class="small" style="text-align:center;padding:18px">No queries match the selected filter.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+      ` : '<div style="margin-top:16px" class="small">Click "Run Full Benchmark" to measure Recall@3, MRR@5, Citation Faithfulness, and Latency across all 4 ablation configurations.</div>'}
     </div>
   `;
 }
 
-async function runBench() {
-  const btn = document.getElementById('benchBtn');
-  btn.disabled = true; btn.textContent = 'Running 40 eval queries...';
-  try {
-    state.evalSuite = await api('/api/evaluate', { method: 'POST' });
-    showToast('Ablation benchmark completed and saved to SQLite.');
+function selectEvalRun(idxStr) {
+  const idx = Number(idxStr);
+  if (!Number.isNaN(idx) && state.evalHistory[idx]) {
+    state.evalSuite = state.evalHistory[idx];
+    syncSelectedConfigIdx();
     render();
+  }
+}
+
+async function runBench() {
+  state.busyBench = true;
+  render();
+  try {
+    const fresh = await api('/api/evaluate', { method: 'POST' });
+    state.evalSuite = fresh;
+    const evals = await api('/api/evaluations');
+    state.evalHistory = evals.runs || [];
+    syncSelectedConfigIdx();
+    showToast('Ablation benchmark completed and saved to SQLite.');
   } catch (err) {
     showToast(err.message, true);
+  } finally {
+    state.busyBench = false;
+    render();
   }
 }
 
 function renderCorpusTab() {
   const docs = state.corpus?.documents || [];
-  const chunks = state.corpus?.chunks || [];
+  const allChunks = state.corpus?.chunks || [];
+  const searchLow = state.corpusSearch.trim().toLowerCase();
+  const visibleChunks = allChunks.filter((c) => {
+    if (state.corpusDocFilter !== 'all' && c.doc_id !== state.corpusDocFilter) return false;
+    if (searchLow && !(`${c.id} ${c.doc_title} ${c.section} ${c.text}`.toLowerCase().includes(searchLow))) return false;
+    return true;
+  });
+
   document.getElementById('view').innerHTML = `
     <div class="split">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
           <div>
-            <h2 class="card-title">Chunk Inspector (${chunks.length} chunks • ${esc(state.chunkStrategy)})</h2>
-            <p class="card-sub">Switch chunkers to inspect boundary preservation vs. sliding-window splits.</p>
+            <h2 class="card-title">Chunk Inspector (${visibleChunks.length} of ${allChunks.length} chunks &bull; ${esc(state.chunkStrategy)})</h2>
+            <p class="card-sub">Switch chunkers or filter by document to inspect heading boundary preservation vs. sliding-window splits.</p>
           </div>
-          <select class="select" style="max-width:190px" onchange="state.chunkStrategy=this.value;bootstrap()">
+          <select class="select" style="max-width:205px" aria-label="Chunking strategy" onchange="state.chunkStrategy=this.value;bootstrap()">
             <option value="semantic" ${state.chunkStrategy === 'semantic' ? 'selected' : ''}>Semantic Heading Chunker</option>
             <option value="fixed" ${state.chunkStrategy === 'fixed' ? 'selected' : ''}>Fixed Window (95 words)</option>
           </select>
         </div>
-        ${chunks.slice(0, 14).map((c) => `
+
+        <div class="control-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <select class="select" style="max-width:260px" aria-label="Filter chunks by document" onchange="state.corpusDocFilter=this.value;render()">
+            <option value="all" ${state.corpusDocFilter === 'all' ? 'selected' : ''}>All Documents (${docs.length})</option>
+            ${docs.map((d) => `<option value="${esc(d.id)}" ${state.corpusDocFilter === d.id ? 'selected' : ''}>${esc(d.id)} &mdash; ${esc(d.title)}</option>`).join('')}
+          </select>
+          <input class="input" style="flex:1;min-width:180px" value="${esc(state.corpusSearch)}" oninput="state.corpusSearch=this.value;render()" placeholder="Filter chunks by keyword or chunk ID..." />
+        </div>
+
+        ${visibleChunks.length ? visibleChunks.map((c) => `
           <div class="chunk-card">
             <div class="chunk-head">
-              <div><span class="mono" style="color:var(--teal)">${esc(c.id)}</span> — <strong>${esc(c.doc_title)}</strong></div>
-              <span class="pill gray">${esc(c.section)} • ${c.word_count}w</span>
+              <div style="min-width:0"><span class="mono" style="color:var(--teal)">${esc(c.id)}</span> &mdash; <strong>${esc(c.doc_title)}</strong></div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="pill gray">${esc(c.section)} &bull; ${c.word_count}w</span>
+                <button class="btn sm" type="button" onclick="openDocReader('${esc(c.doc_id)}')">Full Doc</button>
+              </div>
             </div>
             <div class="chunk-body">${esc(c.text)}</div>
           </div>
-        `).join('')}
+        `).join('') : '<div class="small" style="padding:18px 0">No chunks match the current document/search filter.</div>'}
       </div>
 
       <div style="display:flex;flex-direction:column;gap:16px">
         <div class="card">
           <h3 class="card-title">Index Custom Document</h3>
-          <p class="card-sub">Upload a `.pdf`, `.md`, or `.txt` file to index alongside the core corpus.</p>
+          <p class="card-sub">Upload a <code>.pdf</code>, <code>.md</code>, or <code>.txt</code> file to index alongside the core corpus.</p>
           <form onsubmit="uploadDoc(event)" style="margin-top:12px;display:flex;flex-direction:column;gap:9px">
             <input class="input" id="docTitle" placeholder="Title (optional)" />
+            <input class="input" id="docCategory" placeholder="Category (e.g. Architecture)" />
             <input class="input" id="docFile" type="file" accept=".pdf,.md,.txt" required />
-            <button class="btn primary" type="submit">Upload &amp; Re-Index</button>
+            <button class="btn primary" type="submit" ${state.busyUpload ? 'disabled' : ''}>${state.busyUpload ? 'Indexing...' : 'Upload & Re-Index'}</button>
           </form>
-          <button class="btn sm" style="margin-top:10px" onclick="resetCorpus()">Reset Seeded Corpus (${docs.length} docs)</button>
+          ${state.uploadError ? `<div class="alert-err"><span>${esc(state.uploadError)}</span></div>` : ''}
+          <button class="btn sm" style="margin-top:10px" type="button" onclick="resetCorpus()">Reset Seeded Corpus (${docs.length} docs)</button>
         </div>
 
         <div class="card">
           <h3 class="card-title">Indexed Documents (${docs.length})</h3>
-          ${docs.map((d) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:13px">${esc(d.title)}</div><div class="mono small">${esc(d.id)} • ${esc(d.category)}</div></div>`).join('')}
+          <p class="card-sub">Open any document to read the complete unchunked source specification.</p>
+          <div style="margin-top:8px">
+            ${docs.map((d) => `
+              <div class="doc-item">
+                <div style="min-width:0">
+                  <div style="font-weight:600;font-size:13px">${esc(d.title)}</div>
+                  <div class="mono small">${esc(d.id)} &bull; ${esc(d.category)} &bull; ${d.content.split(/\s+/).length} words</div>
+                </div>
+                <button class="btn sm" type="button" style="flex-shrink:0" onclick="openDocReader('${esc(d.id)}')">Read Full</button>
+              </div>
+            `).join('')}
+          </div>
         </div>
       </div>
     </div>
   `;
 }
+
+function openDocReader(docId) {
+  state.readerDocId = docId;
+  renderReaderModal();
+}
+
+function closeDocReader() {
+  state.readerDocId = null;
+  renderReaderModal();
+}
+
+function filterToDocFromModal(docId) {
+  state.corpusDocFilter = docId;
+  state.readerDocId = null;
+  setTab('corpus');
+}
+
+function renderReaderModal() {
+  const slot = document.getElementById('modalSlot');
+  if (!state.readerDocId) {
+    slot.innerHTML = '';
+    return;
+  }
+  const doc = (state.corpus?.documents || []).find((d) => d.id === state.readerDocId);
+  if (!doc) {
+    slot.innerHTML = '';
+    return;
+  }
+  const words = doc.content.trim().split(/\s+/).length;
+  slot.innerHTML = `
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if(event.target===this)closeDocReader()">
+      <div class="modal">
+        <div class="modal-head">
+          <div style="min-width:0">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+              <span class="pill teal mono">${esc(doc.id)}</span>
+              <span class="pill gray">${esc(doc.category)}</span>
+              <span class="pill gray">${words} words</span>
+            </div>
+            <h2 id="modalTitle" style="margin:0;font-size:16px">${esc(doc.title)}</h2>
+          </div>
+          <button class="btn sm" type="button" onclick="closeDocReader()" aria-label="Close document reader">Close</button>
+        </div>
+        <div class="modal-body">
+          ${renderMarkdownDoc(doc.content)}
+        </div>
+        <div class="modal-foot">
+          <span class="small">Full unchunked source document</span>
+          <div style="display:flex;gap:8px">
+            <button class="btn sm" type="button" onclick="filterToDocFromModal('${esc(doc.id)}')">Inspect Chunks</button>
+            <button class="btn sm primary" type="button" onclick="closeDocReader()">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.readerDocId) closeDocReader();
+});
 
 async function uploadDoc(ev) {
   ev.preventDefault();
@@ -442,20 +925,29 @@ async function uploadDoc(ev) {
   const fd = new FormData();
   fd.append('file', f.files[0]);
   fd.append('title', document.getElementById('docTitle').value.trim());
+  fd.append('category', document.getElementById('docCategory').value.trim() || 'Uploaded');
+  state.uploadError = null;
+  state.busyUpload = true;
+  render();
   try {
     await api('/api/corpus/upload', { method: 'POST', body: fd });
     showToast('Document indexed into hybrid search corpus.');
-    bootstrap();
+    await bootstrap();
   } catch (err) {
+    state.uploadError = err.message;
     showToast(err.message, true);
+  } finally {
+    state.busyUpload = false;
+    render();
   }
 }
 
 async function resetCorpus() {
   try {
     await api('/api/corpus/reset', { method: 'POST' });
+    state.corpusDocFilter = 'all';
     showToast('Restored default 5-document benchmark corpus.');
-    bootstrap();
+    await bootstrap();
   } catch (err) {
     showToast(err.message, true);
   }

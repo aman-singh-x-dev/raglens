@@ -47,8 +47,9 @@ def evaluate_configuration(
             return sum(1 for k in kws if k in low) >= max(1, min(2, len(kws)))
 
         relevant_ranks = [i + 1 for i, c in enumerate(hits) if _is_relevant(c)]
-        hit_at_3 = any(r <= 3 for r in relevant_ranks)
-        rr = (1.0 / relevant_ranks[0]) if relevant_ranks else 0.0
+        first_rank = relevant_ranks[0] if relevant_ranks else None
+        hit_at_3 = first_rank is not None and first_rank <= 3
+        rr = (1.0 / first_rank) if first_rank is not None else 0.0
 
         if hit_at_3:
             recall3_hits += 1
@@ -61,13 +62,17 @@ def evaluate_configuration(
         per_query.append(
             {
                 "id": case["id"],
+                "category": case.get("category", "core"),
                 "query": case["query"],
                 "expected_doc_id": expected_doc,
                 "hit_at_3": hit_at_3,
+                "first_hit_rank": first_rank,
                 "reciprocal_rank": round(rr, 3),
                 "faithfulness": faith["score"],
                 "latency_ms": latency_ms,
                 "top_chunk_id": hits[0]["id"] if hits else None,
+                "top_chunk_ids": [h["id"] for h in hits[:3]],
+                "expected_keywords": kws,
             }
         )
 
@@ -96,4 +101,13 @@ def run_ablation_suite(documents: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     rows = [evaluate_configuration(documents, cs, rm) for cs, rm in configs]
     best = max(rows, key=lambda r: (r["mrr_at_5"], r["recall_at_3"], r["faithfulness"]))
-    return {"results": rows, "winner": {"chunk_strategy": best["chunk_strategy"], "retrieval_mode": best["retrieval_mode"], "mrr_at_5": best["mrr_at_5"], "recall_at_3": best["recall_at_3"]}}
+    return {
+        "results": rows,
+        "winner": {
+            "chunk_strategy": best["chunk_strategy"],
+            "retrieval_mode": best["retrieval_mode"],
+            "mrr_at_5": best["mrr_at_5"],
+            "recall_at_3": best["recall_at_3"],
+            "faithfulness": best["faithfulness"],
+        },
+    }

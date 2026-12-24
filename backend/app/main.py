@@ -2,11 +2,13 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 
+from typing import Literal
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 load_dotenv()
 
@@ -47,9 +49,9 @@ synthesizer = AnswerSynthesizer()
 
 class QueryRequest(BaseModel):
     query: str
-    retrieval_mode: str = "hybrid_rrf"
-    chunk_strategy: str = "semantic"
-    top_k: int = 4
+    retrieval_mode: Literal["bm25", "dense", "hybrid_rrf"] = "hybrid_rrf"
+    chunk_strategy: Literal["semantic", "fixed"] = "semantic"
+    top_k: int = Field(default=4, ge=1, le=8)
 
 
 @app.get("/health")

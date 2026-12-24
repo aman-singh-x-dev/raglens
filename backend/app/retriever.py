@@ -6,20 +6,34 @@ from collections import Counter
 from typing import Any
 
 import numpy as np
+from scipy.sparse import hstack
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 STOPWORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "how",
-    "in", "is", "it", "of", "on", "or", "that", "the", "to", "what", "when",
-    "where", "which", "why", "with", "do", "does", "you", "your",
+    "a", "an", "and", "are", "as", "at", "be", "before", "between", "by", "do",
+    "does", "during", "for", "from", "how", "in", "is", "it", "of", "on", "or",
+    "prevent", "require", "that", "the", "to", "using", "what", "when", "where",
+    "which", "why", "with", "within", "without", "you", "your",
 }
 
 
 def tokenize(text: str) -> list[str]:
-    tokens = re.findall(r"[a-z0-9][a-z0-9\-/\.]*", text.lower())
-    return [t for t in tokens if t not in STOPWORDS and len(t) > 1]
+    tokens = re.findall(r"[a-z0-9][a-z0-9_\-/\.]*", text.lower())
+    out: list[str] = []
+    for t in tokens:
+        cleaned = t.strip("./")
+        if cleaned and cleaned not in STOPWORDS and len(cleaned) > 1:
+            out.append(cleaned)
+    return out
+
+
+def _prose_only(text: str) -> str:
+    """Strip exact snake_case error codes and numeric/SKU tokens so dense LSA models prose semantics."""
+    t = re.sub(r"\b[a-zA-Z0-9]+_[a-zA-Z0-9_]+\b", " ", text)
+    t = re.sub(r"\b[a-zA-Z]*\d+[a-zA-Z0-9.\-]*\b", " ", t)
+    return t.lower()
 
 
 class HybridRetriever:
@@ -65,34 +79,49 @@ class HybridRetriever:
 
     def _build_dense(self) -> None:
         if not self.chunks:
-            self.vectorizer = None
+            self.word_vectorizer = None
+            self.char_vectorizer = None
             self.svd = None
             self.dense_matrix = np.zeros((0, 1))
             return
         corpus = [f"{c['doc_title']} | {c['section']} | {c['text']}" for c in self.chunks]
-        self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, min_df=1)
-        tfidf = self.vectorizer.fit_transform(corpus)
-        n_features = tfidf.shape[1]
+        prose_corpus = [_prose_only(doc) for doc in corpus]
+
+        self.word_vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english", sublinear_tf=True, min_df=1)
+        self.char_vectorizer = TfidfVectorizer(
+            analyzer="char_wb",
+            ngram_range=(3, 5),
+            sublinear_tf=True,
+            min_df=2 if self.n >= 6 else 1,
+        )
+        word_mat = self.word_vectorizer.fit_transform(prose_corpus) * 0.45
+        char_mat = self.char_vectorizer.fit_transform(prose_corpus) * 1.0
+        combined = hstack([word_mat, char_mat])
+        n_features = combined.shape[1]
+
         if self.n >= 6 and n_features >= 8:
-            dims = min(48, self.n - 1, n_features - 1)
+            dims = min(14, max(4, int(self.n * 0.65)), self.n - 1, n_features - 1)
             self.svd = TruncatedSVD(n_components=dims, random_state=42)
-            projected = self.svd.fit_transform(tfidf)
+            projected = self.svd.fit_transform(combined)
             norms = np.linalg.norm(projected, axis=1, keepdims=True) + 1e-12
             self.dense_matrix = projected / norms
         else:
             self.svd = None
-            self.dense_matrix = tfidf
+            self.dense_matrix = combined
 
     def _dense_scores(self, query: str) -> list[float]:
-        if not self.chunks or self.vectorizer is None:
+        if not self.chunks or self.word_vectorizer is None or self.char_vectorizer is None:
             return []
-        q_tfidf = self.vectorizer.transform([query])
+        prose_q = _prose_only(query)
+        qw = self.word_vectorizer.transform([prose_q]) * 0.45
+        qc = self.char_vectorizer.transform([prose_q]) * 1.0
+        q_mat = hstack([qw, qc])
         if self.svd is not None:
-            q_proj = self.svd.transform(q_tfidf)
+            q_proj = self.svd.transform(q_mat)
             q_vec = q_proj / (np.linalg.norm(q_proj, axis=1, keepdims=True) + 1e-12)
             sims = cosine_similarity(q_vec, self.dense_matrix)[0]
         else:
-            sims = cosine_similarity(q_tfidf, self.dense_matrix)[0]
+            sims = cosine_similarity(q_mat, self.dense_matrix)[0]
         return [float(max(0.0, x)) for x in sims]
 
     def search(self, query: str, mode: str = "hybrid_rrf", top_k: int = 5, rrf_k: int = 60) -> tuple[list[dict[str, Any]], float]:
@@ -111,8 +140,8 @@ class HybridRetriever:
         scored_indices = list(range(self.n))
         rrf_scores = [0.0] * self.n
         for idx in scored_indices:
-            b_comp = (1.0 / (rrf_k + bm25_rank[idx])) if bm25[idx] > 0 else (0.15 / (rrf_k + bm25_rank[idx]))
-            d_comp = (1.0 / (rrf_k + dense_rank[idx])) if dense[idx] > 0 else (0.15 / (rrf_k + dense_rank[idx]))
+            b_comp = (1.0 / (rrf_k + bm25_rank[idx])) if bm25[idx] > 0 else 0.0
+            d_comp = (1.0 / (rrf_k + dense_rank[idx])) if dense[idx] > 0 else 0.0
             rrf_scores[idx] = b_comp + d_comp
 
         if mode == "bm25":

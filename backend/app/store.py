@@ -59,6 +59,14 @@ def init_db() -> None:
         cnt = con.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
         if cnt == 0:
             seed_corpus(con)
+        else:
+            now = datetime.now(timezone.utc).isoformat()
+            for doc in SEED_DOCUMENTS:
+                con.execute(
+                    "INSERT INTO documents(id, title, category, content, is_seed, created_at) VALUES(?,?,?,?,1,?) "
+                    "ON CONFLICT(id) DO UPDATE SET title=excluded.title, category=excluded.category, content=excluded.content WHERE documents.is_seed=1",
+                    (doc["id"], doc["title"], doc["category"], doc["content"], now),
+                )
 
 
 def seed_corpus(con: sqlite3.Connection) -> None:
