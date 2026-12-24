@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FRONT = ROOT / "frontend"
 
 app = FastAPI(
-    title="Hybrid RAG & Evaluation Workbench",
+    title="RagLens — Hybrid RAG & Evaluation Workbench",
     version="1.0.0",
     description="BM25 + Dense SVD Cosine + Reciprocal Rank Fusion RAG engine with quantitative Recall@K, MRR, and Citation Faithfulness benchmarking",
 )

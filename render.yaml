@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: rag-eval-bench
+    name: raglens
     runtime: python
     plan: free
     buildCommand: pip install -r backend/requirements.txt
