@@ -116,4 +116,23 @@ def test_api_query_ablation_and_pdf_upload():
     )
     assert bad_up.status_code == 400
 
+    corrupt_pdf = client.post(
+        "/api/corpus/upload",
+        data={"title": "Corrupt"},
+        files={"file": ("corrupt.pdf", b"%PDF-not-valid-body", "application/pdf")},
+    )
+    assert corrupt_pdf.status_code == 400
+
+    oversize_txt = client.post(
+        "/api/corpus/upload",
+        data={"title": "TooLarge"},
+        files={"file": ("huge.txt", b"a" * (5 * 1024 * 1024 + 10), "text/plain")},
+    )
+    assert oversize_txt.status_code == 413
+
+    csv_resp = client.get("/api/evaluations/latest.csv")
+    assert csv_resp.status_code == 200
+    assert "chunk_strategy,retrieval_mode" in csv_resp.text
+    assert "hybrid_rrf" in csv_resp.text
+
     assert client.post("/api/corpus/reset").status_code == 200

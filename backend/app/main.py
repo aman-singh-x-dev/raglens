@@ -1,4 +1,6 @@
 from __future__ import annotations
+import csv
+import io
 import uuid
 from pathlib import Path
 
@@ -7,7 +9,7 @@ from typing import Literal
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 load_dotenv()
@@ -95,7 +97,12 @@ async def upload_document(
     if not file.filename or not file.filename.lower().endswith((".txt", ".md", ".pdf")):
         raise HTTPException(400, "Supported document types: .txt, .md, .pdf")
     raw = await file.read()
-    text = extract_text_from_upload(file.filename, raw).strip()
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(413, "Document exceeds 5 MB upload limit")
+    try:
+        text = extract_text_from_upload(file.filename, raw).strip()
+    except Exception as ex:
+        raise HTTPException(400, f"Could not parse uploaded file: {ex}")
     if len(text) < 25:
         raise HTTPException(400, "Uploaded document contained insufficient extractable text")
     doc_id = f"DOC-UP-{uuid.uuid4().hex[:6].upper()}"
@@ -149,3 +156,30 @@ def run_evaluation():
 @app.get("/api/evaluations")
 def get_evaluations():
     return {"runs": list_eval_runs(), "queries": list_query_logs()}
+
+
+@app.get("/api/evaluations/latest.csv")
+def export_latest_eval_csv():
+    runs = list_eval_runs(limit=1)
+    suite = runs[0] if runs else run_ablation_suite(list_documents())
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["chunk_strategy", "retrieval_mode", "chunk_count", "recall_at_3", "mrr_at_5", "faithfulness", "p50_ms", "p95_ms"])
+    for row in suite.get("results", []):
+        writer.writerow(
+            [
+                row["chunk_strategy"],
+                row["retrieval_mode"],
+                row["chunk_count"],
+                row["recall_at_3"],
+                row["mrr_at_5"],
+                row["faithfulness"],
+                row["p50_ms"],
+                row["p95_ms"],
+            ]
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=raglens_ablation_results.csv"},
+    )
