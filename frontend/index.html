@@ -874,7 +874,10 @@ function renderCorpusTab() {
                   <div style="font-weight:600;font-size:13px">${esc(d.title)}</div>
                   <div class="mono small">${esc(d.id)} &bull; ${esc(d.category)} &bull; ${d.content.split(/\s+/).length} words</div>
                 </div>
-                <button class="btn sm" type="button" style="flex-shrink:0" onclick="openDocReader('${esc(d.id)}')">Read Full</button>
+                <div style="display:flex;gap:6px;flex-shrink:0">
+                  <button class="btn sm" type="button" onclick="openDocReader('${esc(d.id)}')">Read Full</button>
+                  ${d.is_seed ? '' : `<button class="btn sm" type="button" onclick="deleteDoc('${esc(d.id)}')">Delete</button>`}
+                </div>
               </div>
             `).join('')}
           </div>
@@ -966,6 +969,18 @@ async function uploadDoc(ev) {
   } finally {
     state.busyUpload = false;
     render();
+  }
+}
+
+async function deleteDoc(docId) {
+  try {
+    await api('/api/corpus/' + encodeURIComponent(docId), { method: 'DELETE' });
+    if (state.corpusDocFilter === docId) state.corpusDocFilter = 'all';
+    if (state.readerDocId === docId) state.readerDocId = null;
+    showToast('Removed uploaded document ' + docId + '.');
+    await bootstrap();
+  } catch (err) {
+    showToast(err.message, true);
   }
 }
 
