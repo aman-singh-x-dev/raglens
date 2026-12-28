@@ -21,6 +21,7 @@ from .generator import AnswerSynthesizer
 from .retriever import HybridRetriever
 from .store import (
     add_document,
+    delete_document,
     init_db,
     list_documents,
     list_eval_runs,
@@ -115,6 +116,16 @@ async def upload_document(
 def corpus_reset():
     count = reset_corpus()
     return {"status": "reset", "documents": count}
+
+
+@app.delete("/api/corpus/{doc_id}")
+def remove_document(doc_id: str):
+    result = delete_document(doc_id)
+    if result == "not_found":
+        raise HTTPException(404, f"Document not found: {doc_id}")
+    if result == "seed_protected":
+        raise HTTPException(400, "Seed benchmark documents cannot be deleted individually")
+    return {"status": "deleted", "doc_id": doc_id}
 
 
 @app.post("/api/query")

@@ -102,6 +102,18 @@ def add_document(doc_id: str, title: str, category: str, content: str) -> dict[s
     return {"id": doc_id, "title": title, "category": category, "content": content, "is_seed": 0, "created_at": now}
 
 
+def delete_document(doc_id: str) -> str:
+    """Delete a user-uploaded document; protects seed benchmark documents."""
+    with db() as con:
+        row = con.execute("SELECT is_seed FROM documents WHERE id=?", (doc_id,)).fetchone()
+        if row is None:
+            return "not_found"
+        if row["is_seed"]:
+            return "seed_protected"
+        con.execute("DELETE FROM documents WHERE id=?", (doc_id,))
+        return "deleted"
+
+
 def save_eval_run(summary: dict[str, Any]) -> None:
     with db() as con:
         con.execute(

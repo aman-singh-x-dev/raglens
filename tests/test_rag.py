@@ -135,4 +135,11 @@ def test_api_query_ablation_and_pdf_upload():
     assert "chunk_strategy,retrieval_mode" in csv_resp.text
     assert "hybrid_rrf" in csv_resp.text
 
+    # Uploaded document deletion protects seed benchmark docs and returns 404 when missing
+    up_id = up.json()["document"]["id"]
+    assert client.delete(f"/api/corpus/{up_id}").status_code == 200
+    assert client.delete(f"/api/corpus/{up_id}").status_code == 404
+    assert client.delete("/api/corpus/DOC-RAG-02").status_code == 400
+    assert all(d["id"] != up_id for d in client.get("/api/corpus").json()["documents"])
+
     assert client.post("/api/corpus/reset").status_code == 200
