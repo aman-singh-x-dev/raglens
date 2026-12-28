@@ -194,3 +194,28 @@ def export_latest_eval_csv():
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=raglens_ablation_results.csv"},
     )
+
+
+@app.get("/api/queries/export.csv")
+def export_query_logs_csv():
+    """Export recent RAG query history and faithfulness metrics as CSV."""
+    logs = list_query_logs()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["ts", "query", "mode", "chunk_strategy", "latency_ms", "faithfulness"])
+    for row in logs:
+        writer.writerow(
+            [
+                row.get("ts", ""),
+                row.get("query", ""),
+                row.get("mode", ""),
+                row.get("chunk_strategy", ""),
+                row.get("latency_ms", ""),
+                row.get("faithfulness", ""),
+            ]
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=raglens_query_logs.csv"},
+    )
