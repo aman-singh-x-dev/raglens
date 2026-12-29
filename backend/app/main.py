@@ -165,8 +165,17 @@ def run_evaluation():
 
 
 @app.get("/api/evaluations")
-def get_evaluations():
-    return {"runs": list_eval_runs(), "queries": list_query_logs()}
+def get_evaluations(
+    mode: str | None = Query(None, pattern="^(bm25|dense|hybrid_rrf)$"),
+    chunk_strategy: str | None = Query(None, pattern="^(semantic|fixed)$"),
+    limit: int = Query(25, ge=1, le=200),
+):
+    logs = list_query_logs(limit=200)
+    if mode:
+        logs = [r for r in logs if r.get("mode") == mode]
+    if chunk_strategy:
+        logs = [r for r in logs if r.get("chunk_strategy") == chunk_strategy]
+    return {"runs": list_eval_runs(), "queries": logs[:limit]}
 
 
 @app.get("/api/evaluations/latest.csv")
