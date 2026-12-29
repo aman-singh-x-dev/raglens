@@ -661,6 +661,8 @@ function renderBenchTab() {
             </select>
           ` : ''}
           <button class="btn primary" id="benchBtn" ${state.busyBench ? 'disabled' : ''} onclick="runBench()">${state.busyBench ? 'Running 80 queries...' : 'Run Full Benchmark'}</button>
+          <a class="btn sm" href="/api/evaluations/latest.csv" download="raglens_ablation_results.csv" style="text-decoration:none">Ablation CSV ↗</a>
+          <a class="btn sm" href="/api/queries/export.csv" download="raglens_query_logs.csv" style="text-decoration:none">Queries CSV ↗</a>
         </div>
       </div>
 
