@@ -152,6 +152,14 @@ def test_api_query_ablation_and_pdf_upload():
     assert single_doc.status_code == 200 and single_doc.json()["word_count"] > 10
     assert client.get("/api/corpus/DOC-DOES-NOT-EXIST").status_code == 404
 
+    doc_chunks = client.get("/api/corpus/DOC-RAG-02/chunks?chunk_strategy=semantic")
+    assert doc_chunks.status_code == 200 and doc_chunks.json()["count"] >= 1
+    assert client.get("/api/corpus/DOC-MISSING/chunks").status_code == 404
+
+    clr = client.delete("/api/queries")
+    assert clr.status_code == 200 and clr.json()["status"] == "cleared"
+    assert client.get("/api/evaluations").json()["queries"] == []
+
     # Uploaded document deletion protects seed benchmark docs and returns 404 when missing
     up_id = up.json()["document"]["id"]
     assert client.delete(f"/api/corpus/{up_id}").status_code == 200

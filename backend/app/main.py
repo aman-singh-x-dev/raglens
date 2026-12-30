@@ -21,6 +21,7 @@ from .generator import AnswerSynthesizer
 from .retriever import HybridRetriever
 from .store import (
     add_document,
+    clear_query_logs,
     delete_document,
     init_db,
     list_documents,
@@ -98,6 +99,16 @@ def get_document(doc_id: str):
         if doc["id"] == doc_id:
             return {**doc, "word_count": len(doc["content"].split())}
     raise HTTPException(404, f"Document not found: {doc_id}")
+
+
+@app.get("/api/corpus/{doc_id}/chunks")
+def get_document_chunks(doc_id: str, chunk_strategy: str = Query("semantic", pattern="^(semantic|fixed)$")):
+    """Inspect generated chunks for a single document under the chosen chunking strategy."""
+    docs = [d for d in list_documents() if d["id"] == doc_id]
+    if not docs:
+        raise HTTPException(404, f"Document not found: {doc_id}")
+    chunks = build_chunks(docs, strategy=chunk_strategy)
+    return {"doc_id": doc_id, "chunk_strategy": chunk_strategy, "count": len(chunks), "chunks": chunks}
 
 
 @app.post("/api/corpus/upload")
@@ -214,6 +225,13 @@ def export_latest_eval_csv():
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=raglens_ablation_results.csv"},
     )
+
+
+@app.delete("/api/queries")
+def delete_query_logs():
+    """Clear stored query history logs while preserving corpus and benchmark runs."""
+    removed = clear_query_logs()
+    return {"status": "cleared", "removed": removed}
 
 
 @app.get("/api/queries/export.csv")

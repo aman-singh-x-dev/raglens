@@ -140,3 +140,10 @@ def list_query_logs(limit: int = 25) -> list[dict[str, Any]]:
     with db() as con:
         rows = con.execute("SELECT * FROM query_logs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(r) for r in rows]
+
+
+def clear_query_logs() -> int:
+    """Clear logged query history without modifying documents or evaluation runs."""
+    with db() as con:
+        cur = con.execute("DELETE FROM query_logs")
+        return cur.rowcount
