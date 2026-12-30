@@ -146,6 +146,12 @@ def test_api_query_ablation_and_pdf_upload():
     assert all(q["mode"] == "hybrid_rrf" and q["chunk_strategy"] == "semantic" for q in filtered_evals.json()["queries"])
     assert client.get("/api/evaluations?mode=bogus").status_code == 422
 
+    h = client.get("/health")
+    assert h.status_code == 200 and h.json()["benchmark_queries"] == 20
+    single_doc = client.get("/api/corpus/DOC-RAG-02")
+    assert single_doc.status_code == 200 and single_doc.json()["word_count"] > 10
+    assert client.get("/api/corpus/DOC-DOES-NOT-EXIST").status_code == 404
+
     # Uploaded document deletion protects seed benchmark docs and returns 404 when missing
     up_id = up.json()["document"]["id"]
     assert client.delete(f"/api/corpus/{up_id}").status_code == 200

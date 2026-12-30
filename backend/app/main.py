@@ -63,6 +63,8 @@ def health():
     return {
         "status": "ok",
         "documents": len(docs),
+        "benchmark_queries": len(EVAL_BENCHMARK_SET),
+        "eval_runs": len(list_eval_runs(limit=50)),
         "gemini_enabled": synthesizer.enabled,
         "model": synthesizer.model if synthesizer.enabled else "LOCAL_EXTRACTIVE",
     }
@@ -87,6 +89,15 @@ def get_corpus(chunk_strategy: str = Query("semantic", pattern="^(semantic|fixed
             "benchmark_queries": len(EVAL_BENCHMARK_SET),
         },
     }
+
+
+@app.get("/api/corpus/{doc_id}")
+def get_document(doc_id: str):
+    """Fetch a single indexed document and word count by ID."""
+    for doc in list_documents():
+        if doc["id"] == doc_id:
+            return {**doc, "word_count": len(doc["content"].split())}
+    raise HTTPException(404, f"Document not found: {doc_id}")
 
 
 @app.post("/api/corpus/upload")
