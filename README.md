@@ -40,3 +40,16 @@ pytest -v
 | `/api/evaluations` | `GET` | Fetch runs & filtered query logs (`?mode=&chunk_strategy=&limit=`) |
 | `/api/evaluations/latest.csv` | `GET` | Download latest ablation matrix as CSV |
 | `/api/queries/export.csv` | `GET` | Download query history and faithfulness logs as CSV |
+| `/api/corpus/{doc_id}/chunks` | `GET` | Inspect chunks generated for a single document |
+| `/api/queries` | `DELETE` | Clear logged query history (preserves corpus & eval runs) |
+
+## Pipeline Flow
+
+```text
+Document (.pdf / .md / .txt)
+  -> Semantic Heading or Fixed-Window Chunker
+  -> Sparse Okapi BM25 + Dense TF-IDF/SVD Cosine
+  -> Reciprocal Rank Fusion (k=60)
+  -> Extractive Grounded Answer (or Gemini API)
+  -> Sentence-Level Citation Faithfulness Check
+```
