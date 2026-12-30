@@ -1,4 +1,6 @@
-# Hybrid RAG & LLM Evaluation Workbench (`rag-eval-bench`)
+# RagLens — Hybrid RAG & LLM Evaluation Workbench (`rag-eval-bench`)
+
+**Live Demo:** [raglens-lbbm.onrender.com](https://raglens-lbbm.onrender.com) · **Repository:** [github.com/aman-singh-x-dev/raglens](https://github.com/aman-singh-x-dev/raglens)
 
 Retrieval-Augmented Generation & quantitative RAG ablation bench comparing **Okapi BM25**, **Dense TF-IDF + SVD Cosine Similarity**, and **Reciprocal Rank Fusion (RRF)** across semantic heading vs. fixed-window chunking.
 
@@ -22,3 +24,19 @@ Run tests:
 ```bash
 pytest -v
 ```
+
+## API Reference
+
+| Endpoint | Method | Purpose |
+| :--- | :--- | :--- |
+| `/health` | `GET` | Liveness, corpus count, synthesis mode, and benchmark stats |
+| `/api/corpus` | `GET` | List indexed documents and chunks (`?chunk_strategy=semantic\|fixed`) |
+| `/api/corpus/{doc_id}` | `GET` | Inspect a single indexed document by ID |
+| `/api/corpus/upload` | `POST` | Upload & index `.pdf`, `.md`, or `.txt` (5 MB limit) |
+| `/api/corpus/{doc_id}` | `DELETE` | Delete user-uploaded document (protects seed benchmark docs) |
+| `/api/corpus/reset` | `POST` | Restore the 5-document default benchmark corpus |
+| `/api/query` | `POST` | Run retrieval (`bm25`, `dense`, `hybrid_rrf`) with cited answer & faithfulness |
+| `/api/evaluate` | `POST` | Run 20-query ablation suite across chunkers and retrievers |
+| `/api/evaluations` | `GET` | Fetch runs & filtered query logs (`?mode=&chunk_strategy=&limit=`) |
+| `/api/evaluations/latest.csv` | `GET` | Download latest ablation matrix as CSV |
+| `/api/queries/export.csv` | `GET` | Download query history and faithfulness logs as CSV |
