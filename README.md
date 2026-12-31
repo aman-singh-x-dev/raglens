@@ -53,3 +53,12 @@ Document (.pdf / .md / .txt)
   -> Extractive Grounded Answer (or Gemini API)
   -> Sentence-Level Citation Faithfulness Check
 ```
+
+## Benchmark Metrics
+
+| Metric | Definition |
+| :--- | :--- |
+| `Recall@3` | Fraction of queries whose gold document appears in the top 3 retrieved chunks |
+| `MRR@5` | Mean reciprocal rank of the first relevant chunk within the top 5 hits |
+| `Citation Faithfulness` | Share of synthesized answer sentences grounded in retrieved tokens and numbers |
+| `p50 / p95` | Median and 95th-percentile retrieval latency (milliseconds) |
