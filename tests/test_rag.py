@@ -168,3 +168,18 @@ def test_api_query_ablation_and_pdf_upload():
     assert all(d["id"] != up_id for d in client.get("/api/corpus").json()["documents"])
 
     assert client.post("/api/corpus/reset").status_code == 200
+
+
+def test_benchmark_and_stats_endpoints():
+    reset_corpus()
+    bm = client.get("/api/benchmark")
+    assert bm.status_code == 200
+    bmj = bm.json()
+    assert bmj["total"] == 20
+    assert sum(bmj["categories"].values()) == 20
+
+    st = client.get("/api/stats")
+    assert st.status_code == 200
+    stj = st.json()
+    assert stj["documents"] == 5 and stj["seed_documents"] == 5 and stj["uploaded_documents"] == 0
+    assert stj["semantic_chunks"] >= 15 and stj["fixed_chunks"] >= 15
