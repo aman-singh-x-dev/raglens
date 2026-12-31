@@ -186,6 +186,33 @@ def run_evaluation():
     return suite
 
 
+@app.get("/api/benchmark")
+def get_benchmark():
+    """Expose the curated ground-truth evaluation queries and category breakdown."""
+    categories: dict[str, int] = {}
+    for item in EVAL_BENCHMARK_SET:
+        cat = item.get("category", "general")
+        categories[cat] = categories.get(cat, 0) + 1
+    return {"total": len(EVAL_BENCHMARK_SET), "categories": categories, "queries": EVAL_BENCHMARK_SET}
+
+
+@app.get("/api/stats")
+def get_stats():
+    """Return high-level corpus, chunk, query log, and evaluation run counts."""
+    docs = list_documents()
+    seed_count = sum(1 for d in docs if d.get("is_seed"))
+    return {
+        "documents": len(docs),
+        "seed_documents": seed_count,
+        "uploaded_documents": len(docs) - seed_count,
+        "semantic_chunks": len(build_chunks(docs, strategy="semantic")),
+        "fixed_chunks": len(build_chunks(docs, strategy="fixed")),
+        "benchmark_queries": len(EVAL_BENCHMARK_SET),
+        "eval_runs": len(list_eval_runs(limit=200)),
+        "query_logs": len(list_query_logs(limit=200)),
+    }
+
+
 @app.get("/api/evaluations")
 def get_evaluations(
     mode: str | None = Query(None, pattern="^(bm25|dense|hybrid_rrf)$"),
