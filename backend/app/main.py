@@ -92,6 +92,25 @@ def get_corpus(chunk_strategy: str = Query("semantic", pattern="^(semantic|fixed
     }
 
 
+@app.get("/api/corpus/search")
+def search_corpus_chunks(
+    q: str = Query(..., min_length=1, max_length=200),
+    chunk_strategy: str = Query("semantic", pattern="^(semantic|fixed)$"),
+    limit: int = Query(10, ge=1, le=50),
+):
+    """Case-insensitive keyword search across indexed chunks."""
+    needle = q.strip().lower()
+    if not needle:
+        raise HTTPException(400, "Search query cannot be empty")
+    chunks = build_chunks(list_documents(), strategy=chunk_strategy)
+    matches = [
+        c
+        for c in chunks
+        if needle in c["text"].lower() or needle in c["section"].lower() or needle in c["doc_title"].lower()
+    ]
+    return {"query": q.strip(), "chunk_strategy": chunk_strategy, "total_matches": len(matches), "chunks": matches[:limit]}
+
+
 @app.get("/api/corpus/{doc_id}")
 def get_document(doc_id: str):
     """Fetch a single indexed document and word count by ID."""
