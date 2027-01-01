@@ -183,3 +183,21 @@ def test_benchmark_and_stats_endpoints():
     stj = st.json()
     assert stj["documents"] == 5 and stj["seed_documents"] == 5 and stj["uploaded_documents"] == 0
     assert stj["semantic_chunks"] >= 15 and stj["fixed_chunks"] >= 15
+
+
+def test_chunk_fixed_guards_and_corpus_search():
+    import pytest
+    from app.chunker import chunk_fixed
+
+    with pytest.raises(ValueError):
+        chunk_fixed("D1", "Title", "hello world", max_words=0)
+    # Overlap >= max_words is safely clamped so progress never stalls
+    res = chunk_fixed("D1", "Title", "one two three four five six", max_words=3, overlap=10)
+    assert len(res) >= 2 and all(c["word_count"] <= 3 for c in res)
+
+    reset_corpus()
+    sr = client.get("/api/corpus/search?q=RRF&chunk_strategy=semantic&limit=5")
+    assert sr.status_code == 200
+    srj = sr.json()
+    assert srj["total_matches"] >= 1 and len(srj["chunks"]) <= 5
+    assert client.get("/api/corpus/search?q=%20%20").status_code == 400
