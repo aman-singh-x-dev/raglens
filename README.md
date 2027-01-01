@@ -32,6 +32,7 @@ pytest -v
 | `/health` | `GET` | Liveness, corpus count, synthesis mode, and benchmark stats |
 | `/api/corpus` | `GET` | List indexed documents and chunks (`?chunk_strategy=semantic\|fixed`) |
 | `/api/corpus/{doc_id}` | `GET` | Inspect a single indexed document by ID |
+| `/api/corpus/search` | `GET` | Keyword search across chunks (`?q=&chunk_strategy=&limit=`) |
 | `/api/corpus/upload` | `POST` | Upload & index `.pdf`, `.md`, or `.txt` (5 MB limit) |
 | `/api/corpus/{doc_id}` | `DELETE` | Delete user-uploaded document (protects seed benchmark docs) |
 | `/api/corpus/reset` | `POST` | Restore the 5-document default benchmark corpus |
@@ -62,3 +63,9 @@ Document (.pdf / .md / .txt)
 | `MRR@5` | Mean reciprocal rank of the first relevant chunk within the top 5 hits |
 | `Citation Faithfulness` | Share of synthesized answer sentences grounded in retrieved tokens and numbers |
 | `p50 / p95` | Median and 95th-percentile retrieval latency (milliseconds) |
+
+## Offline Mode & Troubleshooting
+
+- **No Gemini API key?** Synthesis automatically falls back to `LOCAL_EXTRACTIVE`, grounding every cited sentence against retrieved chunks.
+- **Upload rejected (`400` / `413`)?** Only `.pdf`, `.md`, and `.txt` files up to `5 MB` with extractable text (`>= 25` characters) are indexed.
+- **Resetting test uploads:** Call `POST /api/corpus/reset` or delete individual uploads via `DELETE /api/corpus/{doc_id}` (seed docs stay protected).
