@@ -19,10 +19,14 @@ def extract_text_from_upload(filename: str, raw: bytes) -> str:
 
 
 def chunk_fixed(doc_id: str, doc_title: str, content: str, max_words: int = 95, overlap: int = 20) -> list[dict[str, Any]]:
+    """Split text into overlapping fixed-size word windows with safe step bounds."""
+    if max_words < 1:
+        raise ValueError("max_words must be at least 1")
+    safe_overlap = max(0, min(overlap, max_words - 1))
     words = content.split()
     if not words:
         return []
-    step = max(1, max_words - overlap)
+    step = max(1, max_words - safe_overlap)
     chunks: list[dict[str, Any]] = []
     idx = 0
     pos = 0
